@@ -22,3 +22,6 @@ pip install -r requirements.txt
 python start_jarvis.py
 ```
 Put your Gemini key in `windows/key.txt` (this file is never uploaded). Voice models go in `windows/models/` (not uploaded: too big).
+
+## First-time setup
+The first time you open JARVIS on a computer, a SETUP screen walks you through 4 steps: your name and Gemini key, recording your owner voice, a voice command test, and a hand gesture test. Press SETUP on the start screen to run it again.

@@ -22,6 +22,9 @@
 .wstep input{width:100%;box-sizing:border-box;margin:3px 0 7px}
 .wmsg{min-height:18px;font-size:14px;color:#ffd27a;margin:6px 0}
 .wrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#wline{display:none;margin:8px 0;padding:12px 14px;border:2px solid #2dff7a;border-radius:8px;background:rgba(45,255,122,.1);color:#fff;font:700 22px/1.35 var(--body);text-align:center}
+#wline.on{display:block}
+#wline small{display:block;font:700 12px var(--head);letter-spacing:.12em;color:#2dff7a;margin-bottom:6px}
 #wsay{font:700 16px var(--body);color:#fff;background:rgba(var(--acc),.15);border-radius:6px;padding:6px 9px;margin:6px 0}`;
   const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
   document.body.insertAdjacentHTML("beforeend", `
@@ -38,7 +41,8 @@
   </div></div>
 
   <div class="wstep" id="ws2"><h3>2 · OWNER VOICE <i></i></h3><div class="wb">
-    <p class="note">JARVIS starts the microphone and learns your voice. After each beep, read the sentence shown on the main screen. Then JARVIS obeys only you.</p>
+    <p class="note">JARVIS starts the microphone and learns your voice. After each beep, read the sentence shown in the green box. Then JARVIS obeys only you.</p>
+    <div id="wline"><small id="wlineS">GET READY</small><span id="wlineT"></span></div>
     <div class="wmsg" id="wm2"></div>
     <div class="wrow"><button class="btn main" id="wv" type="button">START MIC &amp; LEARN MY VOICE</button><button class="btn" id="wv2" type="button">KEEP MY SAVED VOICE</button></div>
   </div></div>
@@ -109,11 +113,14 @@
     while (!V6.engine && !V6.engineFailed && Date.now() - t0 < 600000) await wait(500);
     if (!V6.engine) { el("wm2").textContent = "The voice engine could not start. Allow the microphone and use Chrome or Edge, then try again."; el("wv").disabled = false; return; }
     await VoiceEngine.speakerReady();
-    el("wm2").textContent = "Read each sentence on the main screen after the beep…";
-    el("wiz").style.opacity = ".25";                            // let you see the sentences behind
+    el("wm2").textContent = "After each beep, read the green sentence out loud.";
+    el("wline").classList.add("on"); el("wlineT").textContent = "Listen to JARVIS…";
+    const _say2 = say, _st2 = status;          // show JARVIS's sentences big, right here in the box
+    say = function (t) { const m = String(t).match(/Say:\s*[“"](.+?)[”"]/); el("wlineT").textContent = m ? m[1] : t; return _say2.apply(this, arguments); };
+    status = function (t) { if (/RECORDING/.test(t)) el("wlineS").textContent = "🎤 SPEAK NOW · " + t.replace(/RECORDING YOUR VOICE\s*/, ""); return _st2.apply(this, arguments); };
     const before = V6.owner;
     await learnVoice();
-    el("wiz").style.opacity = ""; el("wv").disabled = false;
+    say = _say2; status = _st2; el("wline").classList.remove("on"); el("wlineS").textContent = "GET READY"; el("wv").disabled = false;
     if (V6.owner && V6.owner !== before) { el("wm2").textContent = ""; pass(2, "VOICE SAVED"); }
     else el("wm2").textContent = "Your voice was not saved. Press the button and try again in a quiet place.";
   });

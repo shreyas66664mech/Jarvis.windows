@@ -1,0 +1,21 @@
+# never upload these: secrets and private data
+key.txt
+**/key.txt
+*.db
+*.npy
+*.log
+contacts.json
+instagram_contacts.json
+permissions.json
+allowed_computers.txt
+reminders.json
+pet_home.json
+pet_state.json
+automation_log/
+backups/
+python/
+WebView2Runtime/
+windows/models/
+__pycache__/
+*.bak
+*_before_*

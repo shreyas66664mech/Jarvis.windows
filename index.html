@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>J.A.R.V.I.S. // WINDOWS</title>
+<meta name="claude:search" content="A voice assistant dashboard in a red and cyan Iron Man style HUD, with a small red robot-dragon spinning inside a glass sphere. Say Hey JARVIS or type a command to get answers, play YouTube, search Google, or open WhatsApp, Instagram and phone calls for saved contacts. Works on phones and computers, in English and Kannada.">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--acc:255,45,61;--dk1:120,10,22;--dk2:45,8,16;--dk3:140,10,25;--dk4:20,6,12;--red:#ff2d3d;--redglow:rgba(var(--acc),.45);--cy:#4fe3ff;--ink:#d8f6ff;--dim:#8fbccb;--bg:#050a12;
+  --head:"Orbitron","Segoe UI",sans-serif;--body:"Rajdhani","Segoe UI",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:600 15px/1.35 var(--body)}
+body{overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 50% 45%,rgba(var(--dk3),.38) 0,rgba(5,10,18,0) 60%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='48'%3E%3Cpath d='M14 0h28l14 24-14 24H14L0 24z' fill='none' stroke='%234fe3ff' stroke-opacity='.06'/%3E%3C/svg%3E")}
+button,input{font:inherit;color:inherit}
+a{color:var(--cy)}
+#app{display:grid;gap:12px;padding:10px 14px 14px;min-height:100vh;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(420px,1fr) auto;
+  grid-template-areas:"hd hd hd" "l c r" "b b b"}
+/* header */
+#hd{grid-area:hd;text-align:center}
+.plate{display:inline-block;padding:8px 5vw 10px;background:linear-gradient(180deg,rgba(var(--dk1),.6),rgba(var(--dk4),.8));
+  clip-path:polygon(4% 0,96% 0,100% 50%,94% 100%,6% 100%,0 50%);border-top:2px solid var(--red);max-width:100%}
+h1{margin:0;font:700 clamp(17px,3.2vw,38px) var(--head);letter-spacing:.2em;color:var(--cy);white-space:nowrap;
+  text-shadow:0 0 10px rgba(79,227,255,.8),0 0 22px rgba(79,227,255,.35)}
+.sub{font:600 clamp(9px,1vw,13px) var(--head);letter-spacing:.14em;color:var(--dim);margin-top:3px}
+.line{margin-top:8px;font:600 clamp(10px,1vw,14px) var(--head);letter-spacing:.1em}
+.line b{color:var(--cy)}
+/* panels */
+.col{display:flex;flex-direction:column;gap:12px}
+#l{grid-area:l}#r{grid-area:r}
+.pnl{position:relative;display:flex;flex-direction:column;flex:1;min-height:150px;
+  background:linear-gradient(180deg,rgba(var(--dk2),.6),rgba(6,12,22,.9));border:1.5px solid rgba(var(--acc),.85);border-radius:3px;
+  box-shadow:0 0 14px rgba(var(--acc),.25),inset 0 0 22px rgba(var(--acc),.12)}
+.pnl::before,.pnl::after{content:"";position:absolute;width:14px;height:14px;border:3px solid var(--red)}
+.pnl::before{top:-4px;left:-4px;border-right:0;border-bottom:0}
+.pnl::after{bottom:-4px;right:-4px;border-left:0;border-top:0}
+.ph{padding:6px 10px;font:700 clamp(11px,.95vw,14px) var(--head);letter-spacing:.06em;
+  background:linear-gradient(90deg,rgba(var(--acc),.25),rgba(var(--acc),0));border-bottom:1px solid rgba(var(--acc),.55)}
+.pb{flex:1;padding:8px 10px;position:relative;display:flex;flex-direction:column;gap:6px}
+.pb canvas{display:block;width:100%;flex:1;min-height:60px}
+.lbl{font:600 11px var(--head);letter-spacing:.05em}
+.val{float:right;color:var(--dim);font-weight:600}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;flex:1}
+.cell{display:flex;flex-direction:column}
+.bar{height:8px;margin-top:3px;border:1px solid rgba(79,227,255,.5);border-radius:4px;background:rgba(3,16,24,.8);overflow:hidden}
+.bar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#1aa3bf,#7df3ff);transition:width .8s}
+.bar i.hot{background:linear-gradient(90deg,#a3121f,#ff4b57)}
+.checks{display:grid;gap:8px;font:600 12px var(--head)}
+.checks div::before{content:"\2713";display:inline-grid;place-items:center;width:16px;height:16px;margin-right:6px;background:#18a83f;color:#fff;border-radius:2px;font-size:11px}
+.checks b{color:var(--cy)}
+.big{font:700 clamp(18px,1.8vw,28px) var(--head);color:var(--cy);text-shadow:0 0 8px rgba(79,227,255,.6)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 4px;
+  border:1px solid rgba(79,227,255,.35);background:rgba(4,20,30,.6);border-radius:3px;cursor:pointer;text-decoration:none;color:var(--ink);
+  font:700 10px var(--head);letter-spacing:.05em}
+.tile svg{width:20px;height:20px;color:var(--cy)}
+.tile:hover,.tile:focus-visible{border-color:var(--cy);box-shadow:0 0 10px rgba(79,227,255,.5);outline:0}
+/* center */
+#c{grid-area:c;position:relative;min-height:420px}
+#c canvas.layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#orb{position:absolute;left:50%;top:47%;width:min(46vh,30vw,380px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,rgba(120,200,255,.05) 0,rgba(120,200,255,.06) 55%,rgba(170,225,255,.28) 72%,rgba(200,240,255,.45) 76%,rgba(120,200,255,0) 78%);
+  box-shadow:0 0 40px rgba(79,227,255,.25),inset 0 0 50px rgba(79,227,255,.18)}
+#orb iframe{position:absolute;inset:6%;width:88%;height:88%;border:0;border-radius:50%;background:transparent;pointer-events:none}
+/* console */
+#b{grid-area:b;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);gap:12px}
+#wave{position:relative;min-height:70px}#wave canvas{position:absolute;inset:0;width:100%;height:100%}
+#console{display:flex;flex-direction:column;gap:6px;padding:8px 16px 10px;
+  background:linear-gradient(180deg,rgba(var(--dk1),.38),rgba(6,12,22,.92));border:1.5px solid var(--red);
+  clip-path:polygon(2.5% 0,97.5% 0,100% 22%,100% 100%,0 100%,0 22%)}
+.title{text-align:center;font:700 clamp(12px,1.1vw,16px) var(--head);letter-spacing:.12em}
+.title span{color:var(--cy)}
+#chat{min-height:44px;font-size:16px}
+#you{color:var(--dim)}#chat b{color:var(--cy)}
+#act{display:flex;flex-wrap:wrap;gap:8px}
+.go{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:4px;background:var(--cy);color:#03202b;
+  font:700 12px var(--head);letter-spacing:.05em;text-decoration:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{flex:1 1 200px;min-height:44px;background:rgba(3,16,24,.9);border:1px solid rgba(79,227,255,.5);border-radius:4px;
+  font-size:16px;padding:6px 10px;outline:0}
+.row input:focus{border-color:var(--cy);box-shadow:0 0 8px rgba(79,227,255,.5)}
+.btn{min-height:44px;padding:6px 12px;background:rgba(3,16,24,.9);border:1px solid rgba(79,227,255,.55);border-radius:4px;cursor:pointer;
+  font:700 11px var(--head);letter-spacing:.05em}
+.btn:hover,.btn.on,.btn:focus-visible{border-color:var(--cy);color:var(--cy);box-shadow:0 0 10px rgba(79,227,255,.45);outline:0}
+.btn.main{background:var(--cy);color:#03202b}
+.btn.mic.on{background:var(--red);color:#fff;border-color:var(--red)}
+#crypto{font:600 11px monospace;color:var(--dim);padding:8px;border:1px solid rgba(79,227,255,.25);background:rgba(3,16,24,.6);overflow:hidden}
+#crypto b{display:block;font:700 11px var(--head);color:var(--ink);margin-bottom:4px}
+/* start screen + sleep */
+#start{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(3,6,12,.86);backdrop-filter:blur(3px);text-align:center;padding:20px}
+#start .btn{font-size:15px;padding:16px 28px;margin-top:14px}
+#start p{max-width:460px;color:var(--dim);font-size:16px}
+body.asleep #l,body.asleep #r,body.asleep #b,body.asleep #hd .sub{opacity:.12;transition:opacity .6s}
+#sleepnote{display:none;position:absolute;left:0;right:0;bottom:4%;text-align:center;font:700 13px var(--head);color:var(--cy);letter-spacing:.1em}
+body.asleep #sleepnote{display:block}
+/* contacts dialog */
+#sdlg{position:fixed;inset:0;z-index:31;display:none;place-items:center;background:rgba(0,0,0,.7);padding:14px}
+#sdlg.open{display:grid}
+#sbox{width:min(480px,100%);background:#0a1220;border:1.5px solid var(--red);padding:14px}
+#sbox h2{margin:0 0 8px;font:700 16px var(--head);color:var(--cy)}
+#sbox input{min-height:44px;background:rgba(3,16,24,.9);border:1px solid rgba(79,227,255,.5);border-radius:4px;font-size:16px;padding:6px 10px}
+#cdlg{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(0,0,0,.7);padding:14px}
+#cdlg.open{display:grid}
+#cbox{width:min(560px,100%);max-height:90vh;overflow:auto;background:#0a1220;border:1.5px solid var(--red);padding:14px}
+#cbox h2{margin:0 0 8px;font:700 16px var(--head);color:var(--cy)}
+#clist{display:grid;gap:6px;margin:10px 0}
+.crow{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid rgba(79,227,255,.25);padding:6px 8px}
+.crow span{overflow-wrap:anywhere}
+.note{color:var(--dim);font-size:14px}
+@media (max-width:900px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"hd" "c" "b" "l" "r"}
+  #c{min-height:min(92vw,470px)}
+  #orb{width:min(66vw,330px)}
+  #b{grid-template-columns:minmax(0,1fr)}
+  #wave,#crypto{display:none}
+  .pnl{min-height:170px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.png">
+<meta name="theme-color" content="#050a12">
+</head>
+<body class="asleep">
+<div id="app">
+  <header id="hd">
+    <div class="plate"><h1>J.A.R.V.I.S. // SR-OS</h1>
+      <div class="sub">PERSONAL AI COMPANION SYSTEM v4.2 // USER: <span id="uname">BOSS</span></div></div>
+    <div class="line">SYSTEM: <b id="online">ONLINE</b> // <span id="clock">--:--:--</span> // COGNITIVE SYNC: <b id="sync">98.4%</b></div>
+  </header>
+
+  <section class="col" id="l">
+    <div class="pnl"><div class="ph">MODES // CHANGE BY VOICE</div><div class="pb" id="modes"></div></div>
+    <div class="pnl"><div class="ph">AUDIO SPECTRUM // VOICE INPUT</div>
+      <div class="pb"><canvas id="spec"></canvas><span class="lbl">HEARING: <span id="heard" class="val" style="float:none">—</span></span></div></div>
+    <div class="pnl"><div class="ph">AI CORE DIAGNOSTICS</div>
+      <div class="pb">
+        <div><span class="lbl">BATTERY / ENERGY CORE</span><span class="val" id="battT">--</span><div class="bar"><i id="battB"></i></div></div>
+        <div><span class="lbl">CORE TEMPERATURE</span><span class="val" id="tempT">40°C</span><div class="bar"><i class="hot" id="tempB" style="width:55%"></i></div></div>
+        <div><span class="lbl">MEMORY LOAD</span><span class="val" id="memT">--</span><div class="bar"><i id="memB"></i></div></div>
+      </div></div>
+  </section>
+
+  <main id="c">
+    <canvas class="layer" id="back"></canvas>
+    <div id="orb"><iframe id="pet" src="pet.html" title="JARVIS pet"></iframe></div>
+    <canvas class="layer" id="front"></canvas>
+    <div id="sleepnote">STANDING BY // SAY “HEY JARVIS”</div>
+  </main>
+
+  <section class="col" id="r">
+    <div class="pnl"><div class="ph">SYSTEM DIAGNOSTICS</div>
+      <div class="pb"><div class="checks">
+        <div>CORE: <b>STABLE</b></div><div>VOICE LINK: <b id="vl">OFFLINE</b></div>
+        <div>AI BRAIN: <b id="brainT">CONNECTING</b></div><div>WINGS: <b>DEPLOYED</b></div>
+      </div></div></div>
+    <div class="pnl"><div class="ph">ENVIRONMENTAL SCAN</div>
+      <div class="pb" style="flex-direction:row"><canvas id="radar" style="max-width:46%"></canvas>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between">
+          <div><span class="lbl">LOCAL TIME</span><div class="big" id="ltime">--:--</div><span class="note" id="ldate"></span></div>
+          <div><span class="lbl">NETWORK</span><div class="bar"><i id="net" style="width:90%"></i></div></div>
+        </div></div></div>
+    <div class="pnl"><div class="ph">AI ASSISTANT UTILITIES</div>
+      <div class="pb"><div class="tiles">
+        <a class="tile" href="https://www.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg>YOUTUBE</a>
+        <a class="tile" href="https://www.google.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg>GOOGLE</a>
+        <a class="tile" href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/></svg>INSTAGRAM</a>
+        <a class="tile" href="https://web.whatsapp.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></svg>WHATSAPP</a>
+        <a class="tile" href="https://www.google.com/maps" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>MAPS</a>
+        <button class="tile" id="openC" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>CONTACTS</button>
+      </div></div></div>
+  </section>
+
+  <footer id="b">
+    <div id="wave"><canvas id="bwave"></canvas></div>
+    <div id="console">
+      <div class="title">COMMAND CONSOLE // <span id="stat">STANDING BY</span></div>
+      <div id="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Tap “Activate” to start me.</span></div></div>
+      <div id="act"></div>
+      <form class="row" id="f">
+        <input id="typed" placeholder="Type a command for J.A.R.V.I.S. ..." autocomplete="off" aria-label="Command">
+        <button class="btn main" type="submit">SEND</button>
+        <button class="btn mic" id="mic" type="button">VOICE LINK</button>
+      </form>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="lang" type="button">LANGUAGE: ENGLISH</button>
+        <button class="btn" id="hush" type="button">VOICE: ON</button>
+        <button class="btn" id="setB" type="button">SETTINGS</button>
+      </div>
+    </div>
+    <div id="crypto"><b>CRYPTOGRAPHIC DATA</b><div id="hex"></div></div>
+  </footer>
+</div>
+
+<div id="start"><div>
+  <h1>J.A.R.V.I.S.</h1>
+  <p>Tap below and allow the microphone. Then say <b>“Hey JARVIS”</b> followed by what you need, or type a command.</p>
+  <button class="btn main" id="go" type="button">ACTIVATE J.A.R.V.I.S.</button>
+  <button class="btn" id="setB2" type="button">SETTINGS</button>
+  <p class="note" id="startnote"></p>
+</div></div>
+
+<div id="sdlg" role="dialog" aria-modal="true" aria-labelledby="sh"><div id="sbox">
+  <h2 id="sh">SETTINGS</h2>
+  <form id="sf" style="display:grid;gap:10px">
+    <label class="lbl" for="sname">YOUR NAME</label>
+    <input id="sname" placeholder="e.g. Tony" autocomplete="off">
+    <label class="lbl" for="skey">GEMINI API KEY</label>
+    <input id="skey" type="password" placeholder="Paste your Gemini API key" autocomplete="off">
+    <p class="note">The key is saved only in this browser on this device. It is never put on GitHub or sent anywhere except to Google Gemini. Get one free at aistudio.google.com/apikey.</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="sclose" type="button">CLOSE</button><button class="btn main" type="submit">SAVE</button></div>
+  </form>
+</div></div>
+
+<div id="cdlg" role="dialog" aria-modal="true" aria-labelledby="ch"><div id="cbox">
+  <h2 id="ch">CONTACTS</h2>
+  <p class="note">Saved only on this device. JARVIS uses them for calls, WhatsApp and Instagram.</p>
+  <div id="clist"></div>
+  <form class="row" id="cf">
+    <input id="cname" placeholder="Name (e.g. Mom)" aria-label="Contact name">
+    <input id="cphone" placeholder="Phone (e.g. 9876543210)" aria-label="Contact phone">
+    <input id="cig" placeholder="Instagram username (optional)" aria-label="Instagram username">
+    <button class="btn main" type="submit">ADD</button>
+  </form>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="closeC" type="button">CLOSE</button></div>
+</div></div>
+
+<script>
+let ACC = "255,45,61";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let busy = false, awake = false, voiceOn = true, kannada = false, listening = false, followUntil = 0, speakingNow = false;
+const history = [];
+
+/* ---------------- storage (this device only) ---------------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let contacts = store.get("jarvis.contacts", []);
+kannada = store.get("jarvis.kannada", false);
+voiceOn = store.get("jarvis.voice", true);
+
+/* ---------------- status + chat ---------------- */
+function status(t) { $("stat").textContent = t; }
+function say(text) { $("msg").textContent = text; }
+let uname = store.get("jarvis.name", "");
+let gkey = store.get("jarvis.gkey", "");
+const NAME = () => uname || "Boss";
+function you(text) { $("you").textContent = text ? NAME().toUpperCase() + ": " + text : ""; }
+$("uname").textContent = (uname || "BOSS").toUpperCase();
+function sleep(on) { awake = !on; document.body.classList.toggle("asleep", on); petMsg(); }
+
+/* ---------------- clock, battery, memory ---------------- */
+function tick() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString("en-GB");
+  $("ltime").textContent = d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  $("ldate").textContent = d.toLocaleDateString([], {weekday: "long", day: "numeric", month: "long"});
+  const on = navigator.onLine;
+  $("online").textContent = on ? "ONLINE" : "OFFLINE"; $("net").style.width = on ? "90%" : "4%";
+}
+tick(); setInterval(tick, 1000);
+setInterval(() => {
+  $("sync").textContent = (97.6 + Math.random() * 1.8).toFixed(1) + "%";
+  const t = 38 + Math.random() * 5; $("tempT").textContent = t.toFixed(0) + "°C"; $("tempB").style.width = (t * 1.3) + "%";
+  const gb = navigator.deviceMemory || 4, use = 30 + Math.random() * 30;
+  $("memT").textContent = (gb * use / 100).toFixed(1) + " / " + gb + " GB"; $("memB").style.width = use + "%";
+  $("hex").innerHTML = Array.from({length: 4}, () => Array.from({length: 3}, () => String(Math.floor(Math.random() * 1e10)).padStart(10, "0")).join(" ")).join("<br>");
+}, 1500);
+if (navigator.getBattery) navigator.getBattery().then(b => {
+  const f = () => { const v = Math.round(b.level * 100); $("battT").textContent = v + "%" + (b.charging ? " ⚡" : ""); $("battB").style.width = v + "%"; };
+  f(); b.addEventListener("levelchange", f); b.addEventListener("chargingchange", f);
+}).catch(() => {});
+
+/* ---------------- canvases ---------------- */
+function fit(cv) {
+  const d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h];
+}
+function wave(cv, t, color, kind) {
+  const [g, w, h] = fit(cv); g.clearRect(0, 0, w, h);
+  g.strokeStyle = color; g.lineWidth = 1.6; g.shadowColor = color; g.shadowBlur = 6; g.beginPath();
+  for (let x = 0; x <= w; x += 2) {
+    const p = x / w * Math.PI * 2; let y;
+    if (kind === 0) { const k = (x / w * 3 + t * .6) % 1; y = k > .45 && k < .55 ? Math.sin((k - .45) * 62.8) * .9 : Math.sin(p * 6 + t * 3) * .12; }
+    else if (kind === 1) y = Math.sin(p * 3 + t * 2) * .45 + Math.sin(p * 11 + t * 5) * .18;
+    else if (kind === 2) y = Math.sin(p * 2.5 - t * 2) * .6;
+    else y = (Math.random() - .5) * .25 + Math.sin(p * 9 + t * 4) * .35;
+    const Y = h / 2 - y * h * .42; x ? g.lineTo(x, Y) : g.moveTo(x, Y);
+  }
+  g.stroke(); g.shadowBlur = 0;
+}
+function bars(cv, t, level, step, col) {
+  const [g, w, h] = fit(cv); g.clearRect(0, 0, w, h);
+  const n = Math.floor(w / step), mid = h / 2;
+  for (let i = 0; i < n; i++) {
+    const p = i / n, env = Math.exp(-(((p - .5) * 3) ** 2));
+    const a = (.15 + .85 * Math.abs(Math.sin(i * .7 + t * 9) * Math.sin(i * .23 + t * 4))) * env * level * h * .46 + 2;
+    g.fillStyle = col(p); g.fillRect(i * step, mid - a, step - 2, a * 2);
+  }
+}
+function radar(cv, t) {
+  const [g, w, h] = fit(cv); g.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .46;
+  g.strokeStyle = "rgba(79,227,255,.45)"; g.lineWidth = 1;
+  for (let k = 1; k <= 4; k++) { g.beginPath(); g.arc(cx, cy, R * k / 4, 0, 7); g.stroke(); }
+  const a = t * 1.6;
+  g.strokeStyle = "#9ff3ff"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke();
+  g.fillStyle = "#ff4b57";
+  [[.3, 1.2], [.65, 4.1], [.5, 2.6]].forEach(([r, an]) => { g.globalAlpha = .4 + .6 * Math.max(0, Math.cos(a - an)); g.beginPath(); g.arc(cx + Math.cos(an) * R * r, cy + Math.sin(an) * R * r, 3, 0, 7); g.fill(); });
+  g.globalAlpha = 1;
+}
+function gear(g, x, y, r, a, teeth) {
+  g.save(); g.translate(x, y); g.rotate(a); g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) { const rr = i % 2 ? r : r * 1.22, an = i / (teeth * 2) * Math.PI * 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+  g.closePath(); g.stroke(); g.beginPath(); g.arc(0, 0, r * .45, 0, 7); g.stroke(); g.restore();
+}
+function hud(t) {
+  const orb = $("orb").getBoundingClientRect(), box = $("c").getBoundingClientRect();
+  const [g, w, h] = fit($("back")), [f] = fit($("front"));
+  g.clearRect(0, 0, w, h); f.clearRect(0, 0, w, h);
+  const cx = orb.left - box.left + orb.width / 2, cy = orb.top - box.top + orb.height / 2, r = orb.width / 2;
+  const R = Math.min(r * 1.55, h * .5 - 6, w * .5 - 6), red = "rgba(" + ACC + ",", cyn = "rgba(79,227,255,";
+  g.lineWidth = 3; g.strokeStyle = red + ".9)"; g.shadowColor = ("rgb(" + ACC + ")"); g.shadowBlur = 8;
+  for (let i = 0; i < 4; i++) { const a0 = i * Math.PI / 2 + .25 + t * .05; g.beginPath(); g.arc(cx, cy, R, a0, a0 + Math.PI / 2 - .5); g.stroke(); }
+  g.shadowBlur = 0; g.lineWidth = 1.2; g.strokeStyle = red + ".55)"; g.beginPath(); g.arc(cx, cy, R * .93, 0, 7); g.stroke();
+  for (let i = 0; i < 120; i++) {
+    const a = i / 120 * Math.PI * 2 - t * .08, L = i % 10 ? R * .025 : R * .06;
+    g.strokeStyle = i % 10 ? red + ".5)" : red + ".95)"; g.beginPath();
+    g.moveTo(cx + Math.cos(a) * R * .95, cy + Math.sin(a) * R * .95); g.lineTo(cx + Math.cos(a) * (R * .95 - L), cy + Math.sin(a) * (R * .95 - L)); g.stroke();
+  }
+  g.strokeStyle = cyn + ".5)"; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * .72, t * .2, t * .2 + 4.4); g.stroke();
+  g.fillStyle = cyn + ".7)"; g.font = `600 ${Math.max(9, R * .035)}px Orbitron, sans-serif`; g.textAlign = "center";
+  ["00", "45", "90", "135", "180", "225", "270", "315"].forEach((s, i) => { const a = i / 8 * Math.PI * 2 - Math.PI / 2; g.fillText(s, cx + Math.cos(a) * R * .85, cy + Math.sin(a) * R * .85 + 4); });
+  g.strokeStyle = cyn + ".55)"; g.lineWidth = 1.4;
+  gear(g, cx - R * .62, cy - R * .5, R * .075, t * .8, 10); gear(g, cx + R * .6, cy + R * .45, R * .085, -t * .6, 12);
+  const by = cy + r * 1.1;
+  for (let k = 0; k < 3; k++) { g.strokeStyle = cyn + (.75 - k * .2) + ")"; g.lineWidth = 2 - k * .5; g.shadowColor = "#4fe3ff"; g.shadowBlur = 14;
+    g.beginPath(); g.ellipse(cx, by + k * 6, r * (.38 + k * .12), r * (.07 + k * .02), 0, 0, 7); g.stroke(); }
+  g.shadowBlur = 0;
+  const beam = g.createLinearGradient(0, by, 0, cy); beam.addColorStop(0, cyn + ".35)"); beam.addColorStop(1, cyn + "0)");
+  g.fillStyle = beam; g.beginPath(); g.moveTo(cx - r * .38, by); g.lineTo(cx + r * .38, by); g.lineTo(cx + r * .62, cy); g.lineTo(cx - r * .62, cy); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r * .95, 0, 7); g.clip();
+  g.strokeStyle = red + ".55)"; g.lineWidth = 1.2; g.shadowColor = ("rgb(" + ACC + ")"); g.shadowBlur = 10;
+  for (let k = 0; k < (busy ? 9 : 4); k++) { let a = Math.random() * 7, x = cx + Math.cos(a) * r * .9, y = cy + Math.sin(a) * r * .9; g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 6; s++) { x += (cx - x) * .22 + (Math.random() - .5) * r * .25; y += (cy - y) * .22 + (Math.random() - .5) * r * .25; g.lineTo(x, y); } g.stroke(); }
+  g.restore();
+  const tilt = -.12, rx = r * 1.32, ry = r * .3;
+  g.strokeStyle = red + ".75)"; g.lineWidth = 2.5; g.shadowColor = ("rgb(" + ACC + ")"); g.shadowBlur = 10;
+  g.beginPath(); g.ellipse(cx, cy, rx, ry, tilt, Math.PI, 2 * Math.PI); g.stroke(); g.shadowBlur = 0;
+  f.strokeStyle = red + ".9)"; f.lineWidth = 2.5; f.shadowColor = ("rgb(" + ACC + ")"); f.shadowBlur = 12;
+  f.beginPath(); f.ellipse(cx, cy, rx, ry, tilt, 0, Math.PI); f.stroke(); f.shadowBlur = 0;
+  const ma = (t * .7) % (Math.PI * 2), ctx = Math.sin(ma) > 0 ? f : g;
+  const mx = cx + Math.cos(ma) * rx * Math.cos(tilt) - Math.sin(ma) * ry * Math.sin(tilt), my = cy + Math.cos(ma) * rx * Math.sin(tilt) + Math.sin(ma) * ry * Math.cos(tilt);
+  ctx.fillStyle = "#fff"; ctx.shadowColor = ("rgb(" + ACC + ")"); ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(mx, my, 4, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  f.strokeStyle = "rgba(255,255,255,.35)"; f.lineWidth = 3; f.beginPath(); f.arc(cx, cy, r * .82, -2.5, -1.7); f.stroke();
+}
+let last = performance.now(), T = 0, level = .35;
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; T += dt;
+  level += ((listening ? (speakingNow || busy ? 1 : .55) : .2) - level) * .05;
+  try {
+    bars($("spec"), T, level, 5, p => `hsl(${190 + 80 * Math.abs(p - .5)},90%,65%)`);
+    if ($("bwave").clientWidth) bars($("bwave"), T, level * .9, 6, p => `rgba(79,227,255,${.45 + .5 * p})`);
+    radar($("radar"), T); hud(T);
+  } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+<script src="study_board.js?v=20261224_202327"></script>
+<script src="voice_engine.js?v=20261224_202327"></script>
+
+<script src="jarvis_core.js?v=20261224_202327"></script>
+
+<script src="jarvis_v6.js?v=20261224_202327"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

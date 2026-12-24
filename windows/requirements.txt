@@ -1,0 +1,13 @@
+pywebview==6.2.1
+numpy==2.5.5
+google-genai==3.11.1
+edge-tts==7.4.2
+sounddevice==0.5.6
+vosk==0.3.45
+openwakeword==0.6.0
+onnxruntime==1.32.0
+sherpa-onnx==2.0.4
+mediapipe==1.5.0
+opencv-python==5.1.0.95
+pillow==13.0.0
+requests==2.34.2

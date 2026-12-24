@@ -1,0 +1,24 @@
+# J.A.R.V.I.S. — Windows
+
+**Open it in a browser (no pen drive needed):** https://shreyas66664mech.github.io/Jarvis.windows/
+
+Chrome or Edge on any PC. Tap **ACTIVATE**, allow the microphone, add your Gemini API key in **SETTINGS** (it stays only in that browser).
+To install it like an app: in Chrome/Edge click the **Install** icon in the address bar.
+
+## What works in the browser
+- "Hey JARVIS" wake word, owner voice lock ("Hey JARVIS, learn my voice"), guest mode (blue)
+- Gesture mode with the webcam (purple): open palm = listen, fist = stop, 👍/👎 = yes/no, ✌️ = repeat
+- Gemini brain in English and ಕನ್ನಡ, memory, reminders + alarm, deadlines, daily briefing with weather
+- Study mode: teacher on a green chalkboard with formulas, diagrams and 3D
+- YouTube, Google, Maps, WhatsApp links
+
+## Only in the full Windows version (`windows/` folder, runs from the pen drive)
+Opening PC apps, CPU/RAM/battery alerts, indexing your files, hand mode that moves the mouse, the floating desktop pet.
+
+Run it on a PC with Python 3.13:
+```
+cd windows
+pip install -r requirements.txt
+python start_jarvis.py
+```
+Put your Gemini key in `windows/key.txt` (this file is never uploaded). Voice models go in `windows/models/` (not uploaded: too big).

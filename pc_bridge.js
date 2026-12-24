@@ -12,7 +12,7 @@
     PC.lastPing = Date.now();
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2000);
-      const j = await (await fetch(BR + "/status", {signal: ctl.signal})).json(); clearTimeout(t);
+      const j = await (await fetch(BR + "/status", {signal: ctl.signal, targetAddressSpace: "loopback"})).json(); clearTimeout(t);
       PC.conn = !!j.ok; PC.name = j.pc || ""; PC.perm = j.automation || "";
     } catch { PC.conn = false; }
     drawModes(); return PC.conn;
@@ -23,7 +23,7 @@
   async function pcDo(action, target) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 150000);
     try {
-      const r = await fetch(BR + "/do", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action, target}), signal: ctl.signal});
+      const r = await fetch(BR + "/do", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action, target}), signal: ctl.signal, targetAddressSpace: "loopback"});
       return await r.json();
     } finally { clearTimeout(t); }
   }
@@ -60,7 +60,7 @@ Request: `;
     you(text);
     if (V6.guest) { const m = "In guest mode I don't control the computer. Only my owner can, with guest mode off."; say(m); speak(m, "en-IN"); return true; }
     if (!PC.conn && !(await ping())) {
-      const m = "I can't reach the JARVIS bridge on this computer. Start “Start Website Bridge” from the pen drive or the windows folder, then try again.";
+      const m = "I can't reach the JARVIS bridge on this computer. Start “Start Website Bridge” from the pen drive or the windows folder. If it is running, click the lock icon next to the address and allow apps on this device, then try again.";
       say(m); speak(m, "en-IN"); return true;
     }
     status("WORKING ON YOUR PC");

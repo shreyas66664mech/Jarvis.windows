@@ -14,6 +14,10 @@
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2000);
       const j = await (await fetch(BR + "/status", {signal: ctl.signal, targetAddressSpace: "loopback"})).json(); clearTimeout(t);
       PC.conn = !!j.ok; PC.name = j.pc || ""; PC.perm = j.automation || "";
+      if (PC.conn && !PC.gotBook && window.JARVIS_BOOK) {           // the pen-drive contacts, once per visit
+        PC.gotBook = true;
+        try { const c = await (await fetch(BR + "/contacts", {targetAddressSpace: "loopback"})).json(); if (c.ok && c.contacts) JARVIS_BOOK.add(c.contacts, "pc"); } catch {}
+      }
     } catch { PC.conn = false; }
     drawModes(); return PC.conn;
   }

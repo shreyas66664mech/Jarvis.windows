@@ -1,0 +1,226 @@
+/* J.A.R.V.I.S. CONTACTS + VOICE (phone app and laptop)
+   PHONE BOOK — JARVIS can message or call anyone, no typing:
+     - phone app: Android asks "Allow JARVIS to access your contacts?" → JARVIS reads the phone book
+     - laptop: IMPORT CONTACTS FILE (.vcf / .csv from contacts.google.com → Export), or the PC bridge's contacts
+     The phone book stays only on this device (localStorage), never uploaded.
+   "Save Rahul's Instagram as rahul underscore 123" — saves an Instagram username by voice.
+   "Change your voice" — next female voice. */
+(() => {
+  const BOOK_KEY = "jarvis.phonebook";
+  let book = store.get(BOOK_KEY, []);            // [{name, phone, ig?, src}]
+  const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9\u0C80-\u0CFF ]+/g, " ").replace(/\s+/g, " ").trim();
+  const ALIAS = {mom: ["mom", "mother", "amma", "mummy", "mum", "mommy", "ಅಮ್ಮ"], dad: ["dad", "father", "appa", "papa", "daddy", "ಅಪ್ಪ"],
+    brother: ["brother", "bro", "anna", "thammu", "ಅಣ್ಣ"], sister: ["sister", "akka", "tangi", "sis", "ಅಕ್ಕ"]};
+
+  function saveBook(list, src) {
+    const keep = book.filter(c => c.src !== src);
+    const seen = new Set(keep.map(c => norm(c.name) + "|" + digits(c.phone)));
+    for (const c of list) {
+      const name = String(c.name || "").trim(); if (!name) continue;
+      const k = norm(name) + "|" + digits(c.phone);
+      if (seen.has(k)) continue; seen.add(k);
+      keep.push({name, phone: String(c.phone || "").trim(), ig: String(c.ig || "").replace(/^@/, ""), src});
+    }
+    book = keep; store.set(BOOK_KEY, book); drawBookInfo();
+    return list.length;
+  }
+
+  function sim(a, b) {                              // 0..1, how alike two words are
+    if (a === b) return 1;
+    const m = a.length, n = b.length; if (!m || !n) return 0;
+    let prev = Array.from({length: n + 1}, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return 1 - prev[n] / Math.max(m, n);
+  }
+  function score(q, name) {
+    const n = norm(name); if (!n || !q) return 0;
+    if (n === q) return 100;
+    if (n.startsWith(q + " ") || n.startsWith(q)) return 85;
+    const qw = q.split(" "), nw = n.split(" ");
+    for (const [k, words] of Object.entries(ALIAS)) if (words.includes(q) && nw.some(w => words.includes(w) || w === k)) return 80;
+    if (qw.every(w => nw.includes(w))) return 75;
+    if (nw.includes(qw[0])) return 65;
+    if (n.includes(q)) return 60;
+    const best = Math.max(...nw.map(w => sim(qw[0], w)));
+    return best >= 0.75 ? 40 + best * 20 : 0;
+  }
+
+  /* find a person: your saved contacts first, then the phone book */
+  const _find = findContact;
+  findContact = function (name) {
+    const mine = _find(name);
+    const q = norm(name).replace(/^(my|to|the) /, "");
+    let best = null, bs = 0;
+    for (const c of book) { const s = score(q, c.name) + (digits(c.phone).length >= 10 ? 1 : 0); if (s > bs) { bs = s; best = c; } }
+    const igFor = n => { const k = norm(n); const hit = contacts.find(c => c.ig && norm(c.name) === k) || book.find(c => c.ig && norm(c.name) === k); return hit ? hit.ig : ""; };
+    if (mine && (digits(mine.phone).length >= 10 || mine.ig)) {
+      if (!digits(mine.phone) && best && bs >= 75) return {...mine, phone: best.phone};
+      return mine;
+    }
+    if (best && bs >= 55) return {name: best.name, phone: best.phone, ig: best.ig || igFor(best.name) || (mine && mine.ig) || ""};
+    return mine;
+  };
+
+  /* tell the brain it may use any name (it used to say "I don't have that contact") */
+  const _ins = instructions;
+  instructions = function (text) {
+    let s = _ins.apply(this, arguments);
+    if (!book.length) return s;
+    const words = norm(text).split(" ").filter(w => w.length > 2);
+    const near = book.filter(c => norm(c.name).split(" ").some(w => words.includes(w))).slice(0, 8).map(c => c.name);
+    s = s.replace(/Saved contacts: [^\n]*/, `Saved contacts: ${contacts.map(c => c.name).join(", ") || "none"}. The user's whole phone book (${book.length} people) is also available: for whatsapp, instagram and call, put the person's name as the user said it in target, even if it is not listed — JARVIS looks it up.${near.length ? " Phone book names that match this request: " + near.join(", ") + "." : ""}`);
+    return s.replace(/target = exact saved contact name/g, "target = the person's name (saved contact or phone book)");
+  };
+
+  /* ---------- phone app: Android contacts permission ---------- */
+  function loadFromApp() {
+    if (!AJ || !AJ.contacts) return 0;
+    try { const list = JSON.parse(AJ.contacts() || "[]"); if (list.length) return saveBook(list, "phone"); } catch (e) { console.warn(e); }
+    return 0;
+  }
+  let contactsAsk = null;
+  window.__ajContacts = ok => { const n = ok ? loadFromApp() : 0; if (contactsAsk) { contactsAsk(ok, n); contactsAsk = null; } };
+  function askApp() {
+    return new Promise(res => { contactsAsk = (ok, n) => res({ok, n}); try { AJ.requestContacts(); } catch { res({ok: false, n: 0}); } setTimeout(() => contactsAsk && (contactsAsk(false, 0), contactsAsk = null), 60000); });
+  }
+  if (AJ && AJ.hasContacts && AJ.hasContacts()) setTimeout(loadFromApp, 1500);   // refresh every start
+
+  /* ---------- laptop: .vcf / .csv file ---------- */
+  function parseVcf(t) {
+    t = t.replace(/\r?\n[ \t]/g, "");                    // unfold long lines
+    const out = [];
+    for (const card of t.split(/BEGIN:VCARD/i).slice(1)) {
+      const fn = (card.match(/^FN[^:\n]*:(.*)$/im) || [])[1] || ((card.match(/^N[^:\n]*:(.*)$/im) || [])[1] || "").split(";").filter(Boolean).reverse().join(" ");
+      const tels = [...card.matchAll(/^(?:item\d+\.)?TEL[^:\n]*:(.*)$/gim)].map(m => m[1].trim());
+      const name = (fn || "").replace(/\\,/g, ",").trim();
+      for (const tel of tels.length ? tels : [""]) if (name && tel) out.push({name, phone: tel});
+    }
+    return out;
+  }
+  function parseCsv(t) {
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (q) { if (ch === '"' && t[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+      else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    const h = (rows.shift() || []).map(x => x.toLowerCase().trim());
+    const col = re => h.findIndex(x => re.test(x));
+    const iName = col(/^(name|display name|full name)$/), iFirst = col(/^first name$|^given name$/), iMid = col(/^middle name$/), iLast = col(/^last name$|^family name$/);
+    const iPhones = h.map((x, i) => /phone.*value|^phone|mobile|^tel/.test(x) ? i : -1).filter(i => i >= 0);
+    const out = [];
+    for (const r of rows) {
+      const name = (iName >= 0 && r[iName]) || [r[iFirst], r[iMid], r[iLast]].filter(Boolean).join(" ");
+      for (const i of iPhones) for (const p of String(r[i] || "").split(":::")) if (name && p.trim()) out.push({name: name.trim(), phone: p.trim()});
+    }
+    return out;
+  }
+  async function importFile(file) {
+    const t = await file.text();
+    const list = /BEGIN:VCARD/i.test(t) ? parseVcf(t) : parseCsv(t);
+    if (!list.length) { say("I couldn't find any contacts with phone numbers in that file."); return 0; }
+    const n = saveBook(list, "file");
+    const m = `Done. I imported ${n} phone numbers. Now just say: send Rahul hi on WhatsApp.`;
+    say(m); speak(m, "en-IN"); return n;
+  }
+
+  /* ---------- the CONTACTS window: allow / import buttons ---------- */
+  const cdlg = $("cdlg");
+  if (cdlg) {
+    const box = cdlg.firstElementChild || cdlg;
+    box.insertAdjacentHTML("afterbegin", `
+<div id="bookBox" style="border:1px solid rgba(var(--acc),.5);border-radius:8px;padding:9px 11px;margin-bottom:10px">
+  <div style="font:700 12px var(--head);letter-spacing:.1em;color:var(--red);margin-bottom:5px">PHONE BOOK — NO TYPING</div>
+  <div id="bookInfo" class="note"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+    <button class="btn main" id="bookAllow" type="button">ALLOW PHONE CONTACTS</button>
+    <button class="btn main" id="bookFileB" type="button">IMPORT CONTACTS FILE</button>
+    <input id="bookFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" style="display:none">
+    <button class="btn" id="bookClear" type="button">CLEAR PHONE BOOK</button>
+  </div>
+  <div id="bookHow" class="note" style="margin-top:6px"></div>
+</div>`);
+    $("bookAllow").style.display = AJ && AJ.requestContacts ? "" : "none";
+    $("bookFileB").style.display = AJ ? "none" : "";
+    $("bookHow").textContent = AJ ? "Android will ask “Allow JARVIS to access your contacts?” — tap Allow. They stay on this phone."
+      : "Get the file: open contacts.google.com → Export → vCard, then pick it here. Or start the JARVIS bridge on the pen drive to use its contacts. They stay on this computer.";
+    $("bookAllow").addEventListener("click", async () => {
+      const r = await askApp();
+      say(r.ok ? `I can see your contacts now: ${r.n} phone numbers.` : "Contacts permission was not given. Open Settings, Apps, JARVIS, Permissions, Contacts, and choose Allow.");
+    });
+    $("bookFileB").addEventListener("click", () => $("bookFile").click());
+    $("bookFile").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) importFile(f); e.target.value = ""; });
+    $("bookClear").addEventListener("click", () => { book = []; store.set(BOOK_KEY, book); drawBookInfo(); say("Phone book cleared from this device."); });
+  }
+  function drawBookInfo() {
+    const e = $("bookInfo"); if (!e) return;
+    const by = s => book.filter(c => c.src === s).length;
+    e.textContent = book.length ? `${book.length} numbers ready (phone ${by("phone")}, file ${by("file")}, PC ${by("pc")}).` : "No phone book yet.";
+  }
+  drawBookInfo();
+
+  /* ---------- voice commands ---------- */
+  const IGSAVE = /^(?:save|set|add|remember)\s+(.+?)(?:'s|s)?\s+(?:instagram|insta)(?:\s+(?:id|username|user name|handle|account|name))?\s+(?:is|as|to)\s+@?(.+)$/i;
+  const SYNC = /\b(sync|load|import|get|read|allow|access|update|refresh)\b.*\b(my |the |phone |all )*contacts?\b/i;
+  const VOICE = /\b(change|switch|next|another|different|new)\b.*\b(your |the )?voice\b|\bvoice\b.*\b(change|another)\b/i;
+  const spokenUser = s => String(s).toLowerCase().replace(/\bunder ?score\b/g, "_").replace(/\b(dot|point)\b/g, ".").replace(/\bdash\b/g, "-")
+    .replace(/[^a-z0-9._-]/g, "");
+  const _h = handle;
+  handle = async function (text, tapAt = 0) {
+    const plain = String(text || "").trim().replace(/[!?।]+$/, "").replace(/\.$/, "").replace(/^(hey |hi |ok )?jarvis[, ]*/i, "").trim();
+    const ig = plain.match(IGSAVE);
+    if (ig) {
+      you(text);
+      const who = ig[1].trim(), user = spokenUser(ig[2]);
+      if (!user) { say("Please say the Instagram username again."); return; }
+      const hit = findContact(who), name = hit ? hit.name : who.replace(/\b\w/g, c => c.toUpperCase());
+      const i = contacts.findIndex(c => norm(c.name) === norm(name));
+      if (i >= 0) contacts[i].ig = user; else contacts.push({name, phone: hit ? hit.phone : "", ig: user});
+      store.set("jarvis.contacts", contacts);
+      const m = `Saved. ${name}'s Instagram is @${user}.`; say(m); speak(`Saved ${name}'s Instagram.`, "en-IN"); return;
+    }
+    if (SYNC.test(plain) && !/\bsend|message|call\b/i.test(plain)) {
+      you(text);
+      if (AJ && AJ.requestContacts) {
+        const r = await askApp();
+        const m = r.ok ? `Done. I can see ${r.n} phone numbers from your contacts.` : "You didn't allow contacts. Say it again and tap Allow, or open Settings, Apps, JARVIS, Permissions, Contacts.";
+        say(m); speak(m, "en-IN"); return;
+      }
+      if (cdlg) { drawContacts(); cdlg.classList.add("open"); }
+      const m = "On the laptop, press IMPORT CONTACTS FILE and pick the file from Google Contacts, Export, vCard. Or start the JARVIS bridge.";
+      say(m); speak(m, "en-IN"); return;
+    }
+    if (VOICE.test(plain) && plain.split(" ").length <= 6) {
+      you(text);
+      let name = "";
+      if (AJ && AJ.nextVoice) { try { name = AJ.nextVoice(); } catch {} }
+      else {
+        const list = voices.filter(v => /^en/i.test(v.lang) && /female|zira|neerja|heera|aria|jenny|sonia|libby|natasha|clara|emma|ava|michelle|samantha|google uk english female|swara/i.test(v.name));
+        if (list.length) { const cur = list.findIndex(v => v.name === store.get("jarvis.voice", "")); const v = list[(cur + 1) % list.length]; store.set("jarvis.voice", v.name); name = v.name; }
+      }
+      const m = name ? `This is my new voice: ${name}. Say change your voice again for another one.` : "I couldn't find another female voice on this device.";
+      say(m); speak(name ? "Hello! This is my new voice. Do you like it?" : m, "en-IN"); return;
+    }
+    return _h.apply(this, arguments);
+  };
+
+  /* laptop: use the chosen voice */
+  const _pick = pickVoice;
+  pickVoice = function (lang) {
+    const want = store.get("jarvis.voice", "");
+    if (want && !String(lang).startsWith("kn")) { if (!voices.length) loadVoices(); const v = voices.find(x => x.name === want); if (v) return v; }
+    return _pick.apply(this, arguments);
+  };
+
+  HELP.splice(5, 0, ["📇 CONTACTS", AJ ? "Say “sync my contacts” and tap Allow: then “send Rahul hi on WhatsApp” or “call mom” works for anyone in your phone. “Save Rahul's Instagram as rahul underscore 123” saves an Instagram ID."
+    : "CONTACTS → IMPORT CONTACTS FILE (contacts.google.com → Export → vCard): then “send Rahul hi on WhatsApp” works for anyone. “Save Rahul's Instagram as rahul underscore 123”."],
+    ["🗣️ VOICE", "“Change your voice”: I switch to another female voice and remember it."]);
+  window.JARVIS_BOOK = {add: saveBook, get list() { return book; }};
+})();

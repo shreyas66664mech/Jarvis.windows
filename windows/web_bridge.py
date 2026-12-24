@@ -21,7 +21,7 @@ import automation as AUTO                                        # noqa: E402
 from jarvis_extras import open_any_app, battery_text, lock_pc, change_brightness   # noqa: E402
 
 PORT = 8770
-VERSION = 1
+VERSION = 2
 ALLOWED = {"https://shreyas66664mech.github.io",
            "http://localhost:8766", "http://127.0.0.1:8766", "http://localhost:8765", "http://127.0.0.1:8765"}
 if not AUTO.PYTHON.exists():                                     # running outside the pen drive
@@ -158,6 +158,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"ok": False})
         if self.path.split("?")[0] == "/status":
             return self._send(200, {"ok": True, "pc": AUTO.pc_name(), "automation": AUTO.automation_state(), "version": VERSION})
+        if self.path.split("?")[0] == "/contacts":                  # pen-drive contacts for the website (this PC only)
+            out = []
+            for f, key in (("contacts.json", "phone"), ("instagram_contacts.json", "ig")):
+                try:
+                    for name, val in json.loads((BASE / f).read_text(encoding="utf-8-sig")).items():
+                        out.append({"name": str(name).strip().title(), key: str(val).strip().lstrip("@")})
+                except Exception:
+                    pass
+            return self._send(200, {"ok": True, "contacts": out})
         self._send(404, {"ok": False})
 
     def do_POST(self):

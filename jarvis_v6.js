@@ -82,6 +82,7 @@ async function isOwner(audio) {
   try {
     const s = VoiceEngine.cosine(await VoiceEngine.embed(audio), V6.owner);
     console.log("JARVIS voice check score", s.toFixed(2));
+    V6.lastScore = s; V6.lastScoreAt = Date.now();   // VOICE_CHECK_PATCH
     return s >= OWNER_MIN;
   } catch (e) { console.warn("voice check:", e.message || e); return false; }
 }

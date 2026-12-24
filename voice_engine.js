@@ -11,6 +11,7 @@ window.VoiceEngine = (() => {
   let ort = null, S = {}, ready = false, spkReady = null, stream = null, ctx = null, proc = null, srcNode = null;
   let cb = {};                       // onWake, onUtterance, onLevel, follow() -> bool
   let paused = false, running = false;
+  const stats = {stage: "idle", file: "", mb: 0, level: 0, vad: 0, wake: 0, wakePeak: 0, wakes: 0, utter: 0, err: ""};   // VOICE_CHECK_PATCH
 
   /* ---------------- loading ---------------- */
   function loadScript(src) {
@@ -22,8 +23,9 @@ window.VoiceEngine = (() => {
     const bufs = [];
     for (const u of urls) {
       let r = cache ? await cache.match(u) : null;
-      if (!r) { r = await fetch(u); if (!r.ok) throw new Error("model " + u + " " + r.status); if (cache) try { await cache.put(u, r.clone()); } catch {} }
-      bufs.push(new Uint8Array(await r.arrayBuffer()));
+      stats.file = u.split("/").pop();
+      if (!r) { stats.stage = "downloading"; r = await fetch(u); if (!r.ok) throw new Error("model " + u + " " + r.status); if (cache) try { await cache.put(u, r.clone()); } catch {} }
+      bufs.push(new Uint8Array(await r.arrayBuffer())); stats.mb += bufs[bufs.length - 1].length / 1e6;
     }
     if (bufs.length === 1) return bufs[0];
     const all = new Uint8Array(bufs.reduce((n, b) => n + b.length, 0)); let o = 0;
@@ -33,13 +35,14 @@ window.VoiceEngine = (() => {
   const session = async (name, parts) => ort.InferenceSession.create(await getBytes(name, parts), {executionProviders: ["wasm"], graphOptimizationLevel: "all"});
   async function init() {
     if (ready) return true;
+    stats.stage = "loading";
     await loadScript(ORT + "ort.min.js");
     ort = window.ort; ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = ORT;
     S.mel = await session("melspectrogram.onnx");
     S.emb = await session("embedding_model.onnx");
     S.ww = await session("hey_jarvis_v0.1.onnx");
     S.vad = await session("silero_vad.onnx");
-    ready = true;
+    ready = true; stats.stage = "models ready";
     spkReady = session("campplus_en.onnx", ["campplus_en.onnx.part1", "campplus_en.onnx.part2", "campplus_en.onnx.part3", "campplus_en.onnx.part4"]).then(s => (S.spk = s, true)).catch(e => (console.error(e), false));
     return true;
   }
@@ -140,6 +143,7 @@ window.VoiceEngine = (() => {
     mode = "record"; recWake = wake; rec = [ringTail(Math.floor(SR * preSec))]; recStart = clock; lastVoice = recStart; voiced = 0; voicedAfterWake = 0;
   }
   function finish() {
+    stats.utter++;
     mode = "listen";
     const len = rec.reduce((n, a) => n + a.length, 0), audio = new Float32Array(len); let o = 0;
     for (const a of rec) { audio.set(a, o); o += a.length; }
@@ -159,6 +163,7 @@ window.VoiceEngine = (() => {
       let p = 0;
       for (let k = 0; k + 512 <= 1280; k += 512) p = Math.max(p, await vadProb(blk.slice(k, k + 512)));
       cb.onLevel && cb.onLevel(p);
+      { let e = 0; for (let k = 0; k < 1280; k++) e += blk[k] * blk[k]; stats.level = Math.sqrt(e / 1280); stats.vad = p; }
       if (paused) { if (mode === "record" && !onceResolve) { mode = "listen"; rec = []; } continue; }
       if (mode === "record") {
         rec.push(blk.slice());
@@ -172,7 +177,8 @@ window.VoiceEngine = (() => {
       // listening: wake word, or plain speech while JARVIS waits for a follow-up
       const i16 = new Float32Array(1280); for (let k = 0; k < 1280; k++) i16[k] = Math.max(-32768, Math.min(32767, blk[k] * 32768));
       const score = await wakeScore(i16);
-      if (score > (cb.speaking && cb.speaking() ? 0.8 : 0.5) && now - lastWake > 2000) { lastWake = now; cb.onWake && cb.onWake(); startRecord(true, 1.7); continue; }
+      stats.wake = score; stats.wakePeak = Math.max(stats.wakePeak * 0.985, score);
+      if (score > (cb.speaking && cb.speaking() ? 0.8 : 0.5) && now - lastWake > 2000) { lastWake = now; stats.wakes++; cb.onWake && cb.onWake(); startRecord(true, 1.7); continue; }
       if (p > 0.6 && (onceResolve || (cb.follow && cb.follow()))) startRecord(false, 0.35);
     }
     pend = all.slice(off);
@@ -183,7 +189,8 @@ window.VoiceEngine = (() => {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: SR});
     try { ctx.resume(); } catch {}
     await init();
-    stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1}});
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1}}); }
+    catch (e) { stats.err = "Microphone blocked or missing: " + (e.name || e.message || e); stats.stage = "mic error"; throw e; }
     srcNode = ctx.createMediaStreamSource(stream);
     proc = ctx.createScriptProcessor(2048, 1, 1);
     const q = [];
@@ -194,7 +201,7 @@ window.VoiceEngine = (() => {
       (async () => { try { while (q.length) await step(q.shift()); } catch (err) { console.error(err); } busyQ = false; })();
     };
     srcNode.connect(proc); proc.connect(ctx.destination);
-    resetVad(); resetWake(); running = true;
+    resetVad(); resetWake(); running = true; stats.stage = "listening"; stats.err = "";
     return true;
   }
   function stop() {
@@ -226,6 +233,7 @@ window.VoiceEngine = (() => {
     return btoa(s);
   }
   return {init, start, stop, pause, resume, listenNow, recordOnce, embed, cosine, toWavB64, fbank,
+    stats, get audioState() { return ctx ? ctx.state : "none"; }, get mode() { return mode; },
     get ready() { return ready; }, get running() { return running; }, speakerReady: () => spkReady,
     _test: {feed, setCb: c => (cb = c), wakeScore, resetWake, vadProb, resetVad, get ort() { return ort; }}};
 })();

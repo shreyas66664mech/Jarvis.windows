@@ -175,6 +175,11 @@
   const _h = handle;
   handle = async function (text, tapAt = 0) {
     const plain = String(text || "").trim().replace(/[!?।]+$/, "").replace(/\.$/, "").replace(/^(hey |hi |ok )?jarvis[, ]*/i, "").trim();
+    if (AJ && pendingSend && Date.now() < pendingSend.until) {            // the one yes / no
+      if (YES.test(plain)) { const p = pendingSend; pendingSend = null; you(text); sendNow(p); return; }
+      if (NO.test(plain)) { pendingSend = null; you(text); say("Okay, not sent."); speak("Okay, not sent.", "en-IN"); return; }
+    }
+    if (AJ && AJ.openAppInfo && /^(open )?(jarvis )?app info$/i.test(plain)) { you(text); AJ.openAppInfo(); say("Opening App info. Tap the three dots at the top, then Allow restricted settings."); return; }
     const ig = plain.match(IGSAVE);
     if (ig) {
       you(text);
@@ -209,6 +214,57 @@
       say(m); speak(name ? "Hello! This is my new voice. Do you like it?" : m, "en-IN"); return;
     }
     return _h.apply(this, arguments);
+  };
+
+  /* ---------- ONE "yes" = sent (WhatsApp + Instagram, phone app) ---------- */
+  const YES = /^(yes|yeah|yep|yup|ok|okay|send|send it|sure|do it|go ahead|haan|ha|han|houdu|howdu|ಹೌದು|ಹಾ|ಹಾಂ|ಕಳುಹಿಸು|ಸರಿ)\b/i;
+  const NO = /^(no|nope|cancel|don'?t|stop|illa|beda|ಬೇಡ|ಇಲ್ಲ)\b/i;
+  let waitingSend = null;
+  function openChat(p) {
+    if (p.kind === "ig") {
+      if (AJ.instagram) return AJ.instagram(p.ig, p.text);
+      try { navigator.clipboard && navigator.clipboard.writeText(p.text).catch(() => {}); } catch {}
+      AJ.open("https://ig.me/m/" + encodeURIComponent(p.ig)); return false;
+    }
+    return AJ.whatsapp(p.phone, p.text);
+  }
+  function sendNow(p) {
+    const where = p.kind === "ig" ? "Instagram" : "WhatsApp";
+    if (AJ.autoSendOn && !AJ.autoSendOn() && AJ.openAutoSendSettings) {
+      waitingSend = {p, at: Date.now()};
+      const m = `One-time step so I can press Send for you: in this list tap “JARVIS auto send” and switch it on, then come back. I'll send it to ${p.name} straight away.`;
+      say(m); speak("One time step. Switch on JARVIS auto send, then come back, and I will send it.", "en-IN");
+      setTimeout(() => { try { AJ.openAutoSendSettings(); } catch {} }, 2500);
+      return;
+    }
+    const auto = openChat(p);
+    remember("event", `${where} to ${p.name}: ${p.text} (${auto ? "sent" : "opened"})`);
+    const m = auto ? `Sending to ${p.name} on ${where}.` : p.kind === "ig" && !AJ.instagram ? `I opened Instagram with ${p.name}. The message is copied, paste it and tap send. Install the new JARVIS app so I can send it myself.` : `I opened the chat with ${p.name}. Tap send.`;
+    say(m); speak(m, "en-IN");
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !waitingSend) return;
+    const w = waitingSend; waitingSend = null;
+    if (Date.now() - w.at > 5 * 60000) return;
+    setTimeout(() => {
+      if (AJ.autoSendOn && AJ.autoSendOn()) { say("Thank you! Auto send is on. Sending now."); sendNow(w.p); return; }
+      const m = "Auto send is still off. If the switch was grey: say “open app info”, tap the three dots at the top, choose “Allow restricted settings”, then switch on JARVIS auto send. For now I opened the chat, tap send.";
+      say(m); speak("Auto send is still off. For now I opened the chat, please tap send.", "en-IN");
+      openChat(w.p);
+    }, 700);
+  });
+  const _aa = appAction;
+  appAction = function (o, action, reply, lang) {
+    if (AJ && (action === "instagram" || action === "whatsapp")) {
+      const c = findContact(o.target), msg = String(o.message || "hi").trim() || "hi";
+      if (action === "instagram") {
+        if (!c || !c.ig) return {reply: `I don't know ${o.target}'s Instagram username yet. Say: save ${o.target}'s Instagram as, and then the username.`, opened: true};
+        pendingSend = {kind: "ig", name: c.name, ig: c.ig.replace(/^@/, ""), text: msg, until: Date.now() + 25000};
+        return {reply: `Should I send "${msg}" to ${c.name} on Instagram? Say yes or no.`, opened: true};
+      }
+      if (!c || phone(c).length < 11) return {reply: `I couldn't find a phone number for ${o.target}. Say “sync my contacts” and tap Allow.`, opened: true};
+    }
+    return _aa.apply(this, arguments);
   };
 
   /* laptop: use the chosen voice */

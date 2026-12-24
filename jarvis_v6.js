@@ -49,7 +49,7 @@ say = function (t) { V6.lastSay = t; _say(t); };
 async function transcribe(audio) {
   if (!gkey) throw {message: "Add your Gemini API key in SETTINGS first."};
   const prompt = "Transcribe this short voice command exactly as spoken. The speaker is talking to an assistant named JARVIS, in English (Indian accent) or Kannada" +
-    (kannada ? " (they are probably speaking Kannada)" : "") + ". Write Kannada in Kannada script. Reply with only the spoken words, nothing else. If there is no clear speech, reply with nothing.";
+    (kannada ? " (they are probably speaking Kannada)" : "") + ". Write Kannada in Kannada script. Reply with only the spoken words, nothing else. If there is no clear speech meant for the assistant (silence, noise, breathing, music, TV, or other people talking in the background), reply with exactly: NONE";   // SILENCE_PATCH
   const body = {contents: [{role: "user", parts: [{inline_data: {mime_type: "audio/wav", data: VoiceEngine.toWavB64(audio)}}, {text: prompt}]}],
     generationConfig: {temperature: 0, thinkingConfig: {thinkingLevel: "minimal"}}};
   let err = "I couldn't hear that clearly.";
@@ -66,7 +66,8 @@ async function transcribe(audio) {
       const j = await r.json(); clearTimeout(timer);
       if (r.ok) {
         const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || "").join("");
-        return t.replace(/^["'“”\s]+|["'“”\s]+$/g, "").trim();
+        const out = t.replace(/^["'“”\s]+|["'“”\s]+$/g, "").trim();
+        return /^[(\[]?\s*none\s*[)\]]?[.!]?$/i.test(out) ? "" : out;
       }
       err = (j.error && j.error.message) || "Gemini error " + r.status;
       if (r.status === 401 || r.status === 403) break;
@@ -132,8 +133,10 @@ async function onUtterance(audio, info) {
   try { text = await transcribe(audio); } catch (e) { say(e.message || "I couldn't hear that."); status("LISTENING..."); return; }
   status(listening ? "LISTENING..." : "READY");
   if (!text) { if (info.wake) { say("Yes, " + NAME() + "?"); followUntil = Date.now() + 10000; } return; }
-  $("heard").textContent = text;
   const m = text.match(WAKE);
+  if (!info.wake && !(m && m.index < 4) && !(pendingSend && Date.now() < pendingSend.until) &&
+      (info.speechMs < 400 || JUNK.test(text.trim()))) { console.log("ignored noise:", text); status(listening ? "LISTENING..." : "READY"); return; }
+  $("heard").textContent = text;
   if (info.wake || (m && m.index < 4)) {
     const rest = (m ? m[1] : text).replace(/^[\s,.!?]+/, "").trim();
     sleep(false);
@@ -142,6 +145,7 @@ async function onUtterance(audio, info) {
   }
   handle(text);
 }
+const JUNK = /^(h+m+|m+|uh+|um+|ah+|oh+|eh+|thank you|thanks|you|bye|hello|hi|hey|ಹಾಂ|ಹೂಂ|ಹಾ|ಏನು|ಏನ್|ಧನ್ಯವಾದ(ಗಳು)?|ನಮಸ್ಕಾರ)[\s.!?।,]*$/i;   // filler without "Hey JARVIS"
 const ENGINE_CB = {
   onUtterance,
   onWake() {

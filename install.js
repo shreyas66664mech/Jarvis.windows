@@ -1,7 +1,7 @@
 /* INSTALL_PATCH: "Get JARVIS" button — easy install for Android (APK), Windows PC (zip) and "install as app".
    Voice/typed: "download jarvis", "install jarvis", "get jarvis app" opens it. */
 (() => {
-  const V = { android: "2.4", pc: "5.0", web: "final1" };
+  const V = { android: "3.0", pc: "5.0", web: "final1" };
   const APK = "https://shreyas66664mech.github.io/jarvis/JARVIS.apk";
   const PC = "https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS_PC_v5.0.zip";
   const RELEASES = "https://github.com/shreyas66664mech/Jarvis.windows/releases/latest";

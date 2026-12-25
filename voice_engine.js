@@ -12,7 +12,7 @@ window.VoiceEngine = (() => {
   let cb = {};                       // onWake, onUtterance, onLevel, follow() -> bool
   let paused = false, running = false;
   // BARGE_IN: JARVIS learns how loud its own voice is in the mic; a louder voice for ~0.25 s stops it
-  let bHist = [], bSm = [], bRun = 0;
+  let bHist = [], bSm = [], bRun = 0, bQuiet = 0;
   const pct = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))]; };
   const stats = {stage: "idle", file: "", mb: 0, level: 0, vad: 0, wake: 0, wakePeak: 0, wakes: 0, barges: 0, utter: 0, err: ""};   // VOICE_CHECK_PATCH
 
@@ -181,14 +181,21 @@ window.VoiceEngine = (() => {
       if (cb.speaking && cb.speaking() && cb.onBarge) {
         bSm.push(stats.level); if (bSm.length > 3) bSm.shift();
         const v = bSm.reduce((a, b) => a + b, 0) / bSm.length;
-        if (bHist.length >= 12) {
-          const ref = pct(bHist.slice(-150), 0.9);
-          if (v > ref * 1.3 && v > 0.004 && p > 0.5) bRun++; else { bRun = 0; bHist.push(v); }
+        // BARGE_OWNER_PATCH: stricter trigger, then stop ONLY if the owner-voice check says it is you
+        if (bHist.length >= 20 && now >= bQuiet) {
+          const ref = pct(bHist.slice(-150), 0.95);
+          if (v > ref * 1.6 && v > 0.006 && p > 0.6) bRun++; else { bRun = 0; bHist.push(v); }
         } else bHist.push(v);
         if (bHist.length > 300) bHist = bHist.slice(-150);
-        if (bRun >= 3 && now - lastWake > 1500) {
-          bRun = 0; bSm = []; lastWake = now; stats.barges++;
-          cb.onBarge(); startRecord(false, 0.9); continue;
+        if (bRun >= 4 && now - lastWake > 1500) {
+          let who = null;
+          try { who = cb.bargeOwner ? await cb.bargeOwner(ringTail(Math.floor(SR * 1.2))) : null; } catch { who = false; }
+          if (who === null) who = bRun >= 7;                 // no voice lock: need a longer voice
+          if (who) {
+            bRun = 0; bSm = []; lastWake = now; stats.barges++;
+            cb.onBarge(); startRecord(false, 0.9); continue;
+          }
+          if (who === false) { bHist.push(v); bRun = 0; bQuiet = now + 500; stats.bargeIgnored = (stats.bargeIgnored || 0) + 1; }
         }
       } else { bSm = []; bRun = 0; bHist = []; }   // forget the last answer's loudness
       // listening: wake word, or plain speech while JARVIS waits for a follow-up

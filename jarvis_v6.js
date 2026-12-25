@@ -159,7 +159,12 @@ const ENGINE_CB = {
   },
   onLevel(p) { const d = $("v6dot"); if (d) d.style.transform = "scale(" + (1 + Math.min(p, 1) * 0.9).toFixed(2) + ")"; },
   follow: () => !V6.enrolling && !speakingNow && !busy && (Date.now() < followUntil || alarm.on || !!(pendingSend && Date.now() < pendingSend.until)),
-  speaking: () => speakingNow
+  speaking: () => speakingNow,
+  async bargeOwner(audio) {                             // BARGE_OWNER_PATCH: is it really the owner talking?
+    if (!V6.owner || V6.guest) return null;
+    const s = VoiceEngine.cosine(await VoiceEngine.embed(audio), V6.owner);
+    return s >= 0.30;                                   // computer voices score about 0.1, the owner 0.45+
+  }
 };
 
 /* ---------------- use the engine instead of the old listeners ---------------- */

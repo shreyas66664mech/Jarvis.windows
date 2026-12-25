@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS robot pet</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { display: grid; place-items: center; cursor: pointer; }
+  #stage { position: relative; width: min(96vw, 96vh); aspect-ratio: 1; }
+  /* the whole robot moves inside #move; each motion is a CSS animation on it */
+  #move { position: absolute; inset: 6%; transform-origin: 50% 85%; animation: float 3.2s ease-in-out infinite; transition: filter .4s; }
+  #move img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s ease; pointer-events: none; }
+  #b { opacity: 0; }
+  /* hologram extras */
+  #ring { position: absolute; inset: 1%; border-radius: 50%; border: 2px dashed rgba(80, 230, 255, .35); animation: spin 14s linear infinite; pointer-events: none; }
+  #ring2 { position: absolute; inset: 4%; border-radius: 50%; border: 1px solid rgba(80, 230, 255, .18); box-shadow: 0 0 18px rgba(60, 220, 255, .25), inset 0 0 22px rgba(60, 220, 255, .12); pointer-events: none; }
+  #scan { position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .22;
+          background: repeating-linear-gradient(0deg, rgba(120, 240, 255, .25) 0 1px, transparent 1px 4px); animation: scan 6s linear infinite; }
+  #glow { position: absolute; left: 30%; right: 30%; bottom: 3%; height: 7%; border-radius: 50%; pointer-events: none;
+          background: radial-gradient(ellipse at center, rgba(90, 220, 255, .75), rgba(90, 220, 255, 0) 70%); animation: thrust .25s ease-in-out infinite alternate; }
+  #fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .p { position: absolute; font: 700 clamp(10px, 7vmin, 28px) system-ui, sans-serif; color: #7ff0ff; text-shadow: 0 0 8px #27d4ff; animation: rise 2.4s ease-out forwards; }
+  .p.red { color: #ff6a6a; text-shadow: 0 0 8px #ff2a2a; }
+  .p.gold { color: #ffe27a; text-shadow: 0 0 8px #ffb400; }
+  #tip { position: absolute; left: 50%; top: 2%; transform: translateX(-50%); white-space: nowrap; font: 600 clamp(8px, 4.2vmin, 14px) system-ui, sans-serif;
+         color: #bff6ff; background: rgba(4, 20, 32, .85); border: 1px solid rgba(80, 230, 255, .5); padding: 3px 9px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #tip.on { opacity: 1; }
+
+  /* ---------- motions ---------- */
+  @keyframes float   { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3.5%) } }
+  @keyframes talk    { 0%,100% { transform: translateY(-1%) scale(1) } 50% { transform: translateY(-2.5%) scale(1.025) } }
+  @keyframes sleep   { 0%,100% { transform: translateY(7%) rotate(-7deg) scale(.95) } 50% { transform: translateY(8%) rotate(-6deg) scale(.965) } }
+  @keyframes sit     { 0%,100% { transform: translateY(9%) scaleY(.92) scaleX(1.03) } 50% { transform: translateY(8.5%) scaleY(.935) scaleX(1.025) } }
+  @keyframes bounce  { 0%,100% { transform: translateY(0) scale(1) } 30% { transform: translateY(-11%) scale(1.04, .97) } 55% { transform: translateY(0) scale(1.05, .94) } 75% { transform: translateY(-4%) } }
+  @keyframes shake   { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-3%) rotate(-2deg) } 40% { transform: translateX(3%) rotate(2deg) } 60% { transform: translateX(-2%) } 80% { transform: translateX(2%) } }
+  @keyframes pop     { 0% { transform: scale(.82) } 45% { transform: scale(1.12) translateY(-5%) } 100% { transform: scale(1) } }
+  @keyframes sway    { 0%,100% { transform: rotate(-3deg) translateY(-1%) } 50% { transform: rotate(3deg) translateY(-2%) } }
+  @keyframes tilt    { 0%,100% { transform: rotate(0) } 30% { transform: rotate(-8deg) translateX(-2%) } 65% { transform: rotate(6deg) translateX(2%) } }
+  @keyframes proud   { 0%,100% { transform: translateY(-1%) scale(1.02) rotate(-1deg) } 50% { transform: translateY(-3%) scale(1.04) rotate(1deg) } }
+  @keyframes hop     { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-14%) rotate(-4deg) } 70% { transform: translateY(0) scale(1.04, .95) } }
+  @keyframes wave    { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-5deg) } 75% { transform: rotate(5deg) } }
+  @keyframes spin    { to { transform: rotate(360deg) } }
+  @keyframes scan    { to { background-position: 0 40px } }
+  @keyframes thrust  { from { opacity: .55; transform: scaleX(.85) } to { opacity: 1; transform: scaleX(1.1) } }
+  @keyframes rise    { 0% { opacity: 0; transform: translate(0, 0) scale(.6) } 15% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--dx, 10px), -60px) scale(1.25) } }
+
+  body.m-talk     #move { animation: talk .42s ease-in-out infinite; }
+  body.m-sleep    #move { animation: sleep 4.5s ease-in-out infinite; filter: brightness(.6) saturate(.7); }
+  body.m-sit      #move { animation: sit 3.6s ease-in-out infinite; }
+  body.m-bounce   #move { animation: bounce .75s ease-in-out infinite; }
+  body.m-shake    #move { animation: shake .38s linear infinite; filter: drop-shadow(0 0 10px rgba(255, 40, 40, .8)); }
+  body.m-pop      #move { animation: pop .55s ease-out 1, float 3.2s ease-in-out .55s infinite; }
+  body.m-sway     #move { animation: sway 2.4s ease-in-out infinite; }
+  body.m-tilt     #move { animation: tilt 2.8s ease-in-out infinite; }
+  body.m-proud    #move { animation: proud 2.6s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(80, 230, 255, .55)); }
+  body.m-hop      #move { animation: hop .7s ease-in-out 2, float 3.2s ease-in-out 1.4s infinite; }
+  body.m-wave     #move { animation: wave .5s ease-in-out 4, float 3.2s ease-in-out 2s infinite; }
+  body.m-sleep #glow, body.m-sit #glow { opacity: .15; animation: none; }
+  body.m-sleep #ring { animation-duration: 40s; opacity: .4; }
+  body.e-thinking #ring { animation-duration: 3s; border-color: rgba(255, 220, 120, .55); }
+  body.e-angry #ring { border-color: rgba(255, 70, 70, .6); animation-duration: 2s; }
+  body.e-excited #ring { animation-duration: 4s; border-color: rgba(255, 230, 120, .6); }
+  body.talking #ring2 { animation: talkglow .42s ease-in-out infinite alternate; }
+  @keyframes talkglow { from { box-shadow: 0 0 10px rgba(60, 220, 255, .2) } to { box-shadow: 0 0 30px rgba(60, 220, 255, .65), inset 0 0 26px rgba(60, 220, 255, .3) } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="ring2"></div><div id="ring"></div>
+  <div id="glow"></div>
+  <div id="move"><img id="a" alt=""><img id="b" alt=""></div>
+  <div id="scan"></div>
+  <div id="fx"></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* JARVIS robot pet: 8 expressions x 2 robots, each with its own motion.
+   The dashboard sends {mood} (old dragon moods) or {expr, talking}. */
+const q = new URLSearchParams(location.search);
+let who = /^(boy|girl)$/.test(q.get("who") || "") ? q.get("who") : (localStorage.getItem("jarvis.pet") === "girl" ? "girl" : "boy");
+const EXPR = ["happy", "curious", "sleepy", "excited", "angry", "surprised", "thinking", "confident"];
+const MOTION = {happy: "float", curious: "tilt", sleepy: "sleep", excited: "bounce", angry: "shake", surprised: "pop", thinking: "sway", confident: "proud"};
+const FX = {sleepy: ["z", "Z", "z"], excited: ["✦", "★", "✧"], angry: ["⚡", "💢"], surprised: ["!", "!!"], thinking: ["⚙", "…"], curious: ["?"], happy: ["♪", "♥"], confident: ["✦"]};
+const TIPS = {happy: "Hi! Say “Hey JARVIS”", curious: "Listening…", sleepy: "Zzz… tap to wake me", excited: "Done!", angry: "Not my owner!", surprised: "Yes?", thinking: "Thinking…", confident: "I've got this."};
+const A = document.getElementById("a"), B = document.getElementById("b"), fx = document.getElementById("fx"), tip = document.getElementById("tip");
+const src = e => `pets/${who}_${e}.webp`;
+EXPR.forEach(e => { const i = new Image(); i.src = src(e); });          // preload all 8 frames
+let lastExprAt = 0, cur = "", front = A, expr = "happy", talking = false, extMood = "", lastExt = 0, idleSince = Date.now(), idleMotion = "", override = null;
+
+function show(e) {
+  if (e === cur) return; cur = e;
+  const back = front === A ? B : A;
+  back.onload = () => { back.style.opacity = 1; front.style.opacity = 0; front = back; };
+  back.src = src(e);
+  burst(e);
+}
+function burst(e) {
+  const list = FX[e]; if (!list) return;
+  const n = e === "excited" || e === "sleepy" ? 3 : 2;
+  for (let k = 0; k < n; k++) setTimeout(() => {
+    const p = document.createElement("div");
+    p.className = "p" + (e === "angry" ? " red" : e === "excited" ? " gold" : "");
+    p.textContent = list[k % list.length];
+    p.style.left = (e === "sleepy" ? 62 : 25 + Math.random() * 50) + "%"; p.style.top = (e === "sleepy" ? 18 : 15 + Math.random() * 25) + "%";
+    p.style.setProperty("--dx", (Math.random() * 40 - 10) + "px");
+    fx.appendChild(p); setTimeout(() => p.remove(), 2500);
+  }, k * 380);
+}
+function motion(m) {
+  const want = "m-" + m;
+  if (document.body.dataset.m === want) return;
+  if (document.body.dataset.m) document.body.classList.remove(document.body.dataset.m);
+  document.body.dataset.m = want; document.body.classList.add(want);
+}
+function render() {
+  const now = Date.now();
+  let e = expr, m = MOTION[expr];
+  if (override && now < override.until) { e = override.expr; m = override.motion; }
+  else {
+    override = null;
+    // idle life: after 25 s of nothing it sits down, after 2 min it falls asleep, and now and then it looks around
+    if (expr === "happy" && !talking) {
+      const idle = now - idleSince;
+      if (idle > 120000) { e = "sleepy"; m = "sleep"; }
+      else if (idle > 25000) { m = "sit"; e = idleMotion === "look" ? "curious" : "happy"; }
+      else if (idleMotion === "look") { e = "curious"; m = "tilt"; }
+      else if (idleMotion === "hop") m = "hop";
+    }
+    if (talking && (e === "happy" || e === "curious")) m = "talk";      // angry / excited / proud keep their own motion
+  }
+  show(e); motion(m);
+  document.body.className = document.body.className.replace(/\be-\w+/g, "").trim();
+  document.body.classList.add("e-" + e); document.body.classList.toggle("talking", talking);
+}
+function setExpr(e, isTalking) {
+  if (!EXPR.includes(e)) e = "happy";
+  if (e !== expr || isTalking !== talking) { if (e !== "happy" || isTalking) idleSince = Date.now(); }
+  if (e !== "happy" || isTalking) idleSince = Date.now();
+  expr = e; talking = !!isTalking; render();
+}
+// little random actions when nothing is happening
+setInterval(() => {
+  if (expr !== "happy" || talking) { idleMotion = ""; return; }
+  const r = Math.random();
+  idleMotion = r < 0.25 ? "look" : r < 0.4 ? "hop" : "";
+  render(); setTimeout(() => { idleMotion = ""; render(); }, 2600);
+}, 7000);
+setInterval(render, 1000);
+
+const MOOD2EXPR = {working: ["thinking", false], awake: ["happy", false], idle: ["happy", false], sleep: ["sleepy", false],
+  teaching: ["confident", true], listening: ["curious", false], flying: ["excited", false], launching: ["surprised", false]};
+addEventListener("message", ev => {
+  const d = ev.data || {};
+  if (d.who && /^(boy|girl)$/.test(d.who) && d.who !== who) { who = d.who; cur = ""; EXPR.forEach(e => { const i = new Image(); i.src = src(e); }); }
+  if (d.expr) { lastExprAt = Date.now(); setExpr(d.expr, d.talking); }
+  else if (d.mood && MOOD2EXPR[d.mood] && Date.now() - lastExprAt > 2000) setExpr(MOOD2EXPR[d.mood][0], MOOD2EXPR[d.mood][1] || d.talking);
+});
+// tap / hover: it reacts
+document.body.addEventListener("click", () => {
+  idleSince = Date.now();
+  const pick = [["excited", "bounce"], ["happy", "wave"], ["surprised", "pop"]][Math.floor(Math.random() * 3)];
+  override = {expr: pick[0], motion: pick[1], until: Date.now() + 2000}; cur = ""; render();
+  try { parent.postMessage({petClicked: true}, "*"); } catch {}
+});
+let tipT;
+document.body.addEventListener("mouseenter", () => { tip.textContent = TIPS[cur] || TIPS.happy; tip.classList.add("on"); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), 2500); });
+render();
+window.RobotPet = {setExpr, get state() { return {who, expr, talking, cur, motion: document.body.dataset.m}; }};
+</script>
+</body>
+</html>

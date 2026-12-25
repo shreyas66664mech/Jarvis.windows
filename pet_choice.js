@@ -17,7 +17,7 @@
 #petPick .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 #petPick .card{background:rgba(3,16,24,.9);border:1px solid rgba(79,227,255,.45);border-radius:12px;padding:10px;cursor:pointer;color:inherit;font:inherit;transition:transform .2s,box-shadow .2s}
 #petPick .card:hover,#petPick .card:focus-visible,#petPick .card.sel{transform:translateY(-4px);box-shadow:0 0 18px rgba(79,227,255,.55);border-color:#4fe3ff;outline:0}
-#petPick .card img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:50%;animation:ppf 3s ease-in-out infinite}
+#petPick .card img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 6px rgba(79,227,255,.6)) drop-shadow(0 0 14px rgba(79,227,255,.25));background:radial-gradient(ellipse at 50% 92%,rgba(79,227,255,.28),rgba(79,227,255,0) 45%);animation:ppf 3s ease-in-out infinite}
 #petPick .card:nth-child(2) img{animation-delay:-1s}
 #petPick .card b{display:block;margin-top:6px;letter-spacing:.15em;color:#4fe3ff}
 #petPick .card small{opacity:.75}

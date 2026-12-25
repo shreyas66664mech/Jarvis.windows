@@ -8,17 +8,21 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
   body { display: grid; place-items: center; cursor: pointer; }
   #stage { position: relative; width: min(96vw, 96vh); aspect-ratio: 1; }
-  /* the whole robot moves inside #move; each motion is a CSS animation on it */
-  #move { position: absolute; inset: 6%; transform-origin: 50% 85%; animation: float 3.2s ease-in-out infinite; transition: filter .4s; }
-  #move img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s ease; pointer-events: none; }
+  /* the whole robot moves inside #move; each motion is a CSS animation on it.
+     The insets leave head-room for hop/bounce and floor-room for sit/sleep, so nothing is cut off. */
+  #move { position: absolute; left: 11%; right: 11%; top: 13%; bottom: 13%; transform-origin: 50% 88%; animation: float 3.2s ease-in-out infinite; transition: filter .4s; }
+  #fig { position: absolute; inset: 0; filter: drop-shadow(0 0 6px rgba(70, 225, 255, .55)) drop-shadow(0 0 16px rgba(40, 190, 255, .28)); transition: filter .4s; }
+  #fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transition: opacity .35s ease; pointer-events: none; }
   #b { opacity: 0; }
-  /* hologram extras */
-  #ring { position: absolute; inset: 1%; border-radius: 50%; border: 2px dashed rgba(80, 230, 255, .35); animation: spin 14s linear infinite; pointer-events: none; }
-  #ring2 { position: absolute; inset: 4%; border-radius: 50%; border: 1px solid rgba(80, 230, 255, .18); box-shadow: 0 0 18px rgba(60, 220, 255, .25), inset 0 0 22px rgba(60, 220, 255, .12); pointer-events: none; }
-  #scan { position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .22;
-          background: repeating-linear-gradient(0deg, rgba(120, 240, 255, .25) 0 1px, transparent 1px 4px); animation: scan 6s linear infinite; }
-  #glow { position: absolute; left: 30%; right: 30%; bottom: 3%; height: 7%; border-radius: 50%; pointer-events: none;
-          background: radial-gradient(ellipse at center, rgba(90, 220, 255, .75), rgba(90, 220, 255, 0) 70%); animation: thrust .25s ease-in-out infinite alternate; }
+  /* hologram landing pad under the feet: a flat glowing ellipse + a dashed ring that spins flat */
+  #pad { position: absolute; left: 20%; right: 20%; bottom: 5%; height: 13%; border-radius: 50%; pointer-events: none;
+         background: radial-gradient(ellipse at center, rgba(90, 225, 255, .38), rgba(40, 170, 230, .12) 55%, rgba(40, 170, 230, 0) 72%);
+         box-shadow: 0 0 14px rgba(60, 215, 255, .35), inset 0 0 10px rgba(120, 240, 255, .35); border: 1px solid rgba(110, 235, 255, .45);
+         animation: padpulse 2.4s ease-in-out infinite; }
+  #flat { position: absolute; left: 12%; right: 12%; bottom: -14%; aspect-ratio: 1; transform: scaleY(.24); transform-origin: 50% 100%; pointer-events: none; }
+  #ring { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed rgba(80, 230, 255, .5); animation: spin 10s linear infinite; }
+  #glow { position: absolute; left: 36%; right: 36%; bottom: 10%; height: 8%; border-radius: 50%; pointer-events: none;
+          background: radial-gradient(ellipse at center, rgba(120, 235, 255, .9), rgba(90, 220, 255, 0) 70%); animation: thrust .25s ease-in-out infinite alternate; }
   #fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
   .p { position: absolute; font: 700 clamp(10px, 7vmin, 28px) system-ui, sans-serif; color: #7ff0ff; text-shadow: 0 0 8px #27d4ff; animation: rise 2.4s ease-out forwards; }
   .p.red { color: #ff6a6a; text-shadow: 0 0 8px #ff2a2a; }
@@ -41,7 +45,7 @@
   @keyframes hop     { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-14%) rotate(-4deg) } 70% { transform: translateY(0) scale(1.04, .95) } }
   @keyframes wave    { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-5deg) } 75% { transform: rotate(5deg) } }
   @keyframes spin    { to { transform: rotate(360deg) } }
-  @keyframes scan    { to { background-position: 0 40px } }
+  @keyframes padpulse { 0%,100% { opacity: .75; transform: scale(1) } 50% { opacity: 1; transform: scale(1.06) } }
   @keyframes thrust  { from { opacity: .55; transform: scaleX(.85) } to { opacity: 1; transform: scaleX(1.1) } }
   @keyframes rise    { 0% { opacity: 0; transform: translate(0, 0) scale(.6) } 15% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--dx, 10px), -60px) scale(1.25) } }
 
@@ -56,21 +60,27 @@
   body.m-proud    #move { animation: proud 2.6s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(80, 230, 255, .55)); }
   body.m-hop      #move { animation: hop .7s ease-in-out 2, float 3.2s ease-in-out 1.4s infinite; }
   body.m-wave     #move { animation: wave .5s ease-in-out 4, float 3.2s ease-in-out 2s infinite; }
-  body.m-sleep #glow, body.m-sit #glow { opacity: .15; animation: none; }
-  body.m-sleep #ring { animation-duration: 40s; opacity: .4; }
-  body.e-thinking #ring { animation-duration: 3s; border-color: rgba(255, 220, 120, .55); }
-  body.e-angry #ring { border-color: rgba(255, 70, 70, .6); animation-duration: 2s; }
-  body.e-excited #ring { animation-duration: 4s; border-color: rgba(255, 230, 120, .6); }
-  body.talking #ring2 { animation: talkglow .42s ease-in-out infinite alternate; }
-  @keyframes talkglow { from { box-shadow: 0 0 10px rgba(60, 220, 255, .2) } to { box-shadow: 0 0 30px rgba(60, 220, 255, .65), inset 0 0 26px rgba(60, 220, 255, .3) } }
+  body.m-sleep #glow, body.m-sit #glow { opacity: .12; animation: none; }
+  body.m-sleep #pad { opacity: .35; animation-duration: 6s; }
+  body.m-sleep #ring { animation-duration: 40s; opacity: .35; }
+  body.m-sleep #fig { filter: drop-shadow(0 0 4px rgba(70, 225, 255, .25)); }
+  body.m-bounce #glow, body.m-hop #glow { animation-duration: .12s; }
+  body.e-thinking #ring { animation-duration: 3s; border-color: rgba(255, 220, 120, .65); }
+  body.e-angry #ring { border-color: rgba(255, 70, 70, .7); animation-duration: 2s; }
+  body.e-angry #pad { border-color: rgba(255, 90, 90, .6); background: radial-gradient(ellipse at center, rgba(255, 70, 70, .35), rgba(255, 40, 40, 0) 70%); box-shadow: 0 0 14px rgba(255, 50, 50, .45); }
+  body.e-excited #ring { animation-duration: 4s; border-color: rgba(255, 230, 120, .7); }
+  body.e-excited #fig { filter: drop-shadow(0 0 7px rgba(255, 225, 120, .6)) drop-shadow(0 0 16px rgba(70, 225, 255, .3)); }
+  body.talking #pad { animation: talkpad .42s ease-in-out infinite alternate; }
+  body.talking #fig { filter: drop-shadow(0 0 8px rgba(70, 225, 255, .75)) drop-shadow(0 0 20px rgba(40, 190, 255, .4)); }
+  @keyframes talkpad { from { opacity: .7; box-shadow: 0 0 10px rgba(60, 220, 255, .3) } to { opacity: 1; box-shadow: 0 0 26px rgba(60, 220, 255, .75), inset 0 0 14px rgba(120, 240, 255, .5) } }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="ring2"></div><div id="ring"></div>
+  <div id="flat"><div id="ring"></div></div>
+  <div id="pad"></div>
   <div id="glow"></div>
-  <div id="move"><img id="a" alt=""><img id="b" alt=""></div>
-  <div id="scan"></div>
+  <div id="move"><div id="fig"><img id="a" alt=""><img id="b" alt=""></div></div>
   <div id="fx"></div>
   <div id="tip"></div>
 </div>

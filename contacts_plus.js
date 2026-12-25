@@ -172,6 +172,35 @@
   const VOICE = /\b(change|switch|next|another|different|new)\b.*\b(your |the )?voice\b|\bvoice\b.*\b(change|another)\b/i;
   const spokenUser = s => String(s).toLowerCase().replace(/\bunder ?score\b/g, "_").replace(/\b(dot|point)\b/g, ".").replace(/\bdash\b/g, "-")
     .replace(/[^a-z0-9._-]/g, "");
+  /* ADD_CONTACT_PATCH helpers: spoken numbers → digits */
+  const DIG = {zero: 0, oh: 0, o: 0, one: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    "ಸೊನ್ನೆ": 0, "ಒಂದು": 1, "ಎರಡು": 2, "ಮೂರು": 3, "ನಾಲ್ಕು": 4, "ಐದು": 5, "ಆರು": 6, "ಏಳು": 7, "ಎಂಟು": 8, "ಒಂಬತ್ತು": 9};
+  function spokenNumber(s) {
+    const w = String(s).toLowerCase().replace(/[-,.]/g, " ").split(/\s+/).filter(Boolean);
+    let out = "", rep = 1;
+    for (const x of w) {
+      if (x === "double") { rep = 2; continue; }
+      if (x === "triple") { rep = 3; continue; }
+      if (/^\+?\d+$/.test(x)) { out += x.replace("+", ""); rep = 1; continue; }
+      if (x in DIG) { out += String(DIG[x]).repeat(rep); rep = 1; continue; }
+      if (/^(plus|number|is|as|to|with|phone|mobile)$/.test(x)) continue;
+      return "";                                       // a non-number word: not a phone number
+    }
+    if (out.length === 12 && out.startsWith("91")) out = out.slice(2);
+    if (out.length === 11 && out.startsWith("0")) out = out.slice(1);
+    return out.length === 10 ? out : "";
+  }
+  function addContactMatch(p) {
+    let m = p.match(/^(?:please\s+)?(?:add|save|create|make|new)\s+(?:a\s+)?(?:new\s+)?contacts?\s*(?:for|named|called|name|of)?\s*(.*)$/i);
+    if (!m) m = p.match(/^(?:please\s+)?(?:save|add|store|remember)\s+(.+?)(?:'s|s)?\s+(?:phone\s+|mobile\s+|whatsapp\s+)?number\s*(.*)$/i);
+    if (!m) return null;
+    let rest = (m[2] !== undefined ? m[1] + " number " + m[2] : m[1]).trim(), words = rest.split(/\s+/);
+    for (let k = 1; k < words.length; k++) {             // name = first words, number = the rest
+      const num = spokenNumber(words.slice(k).join(" "));
+      if (num) return {name: words.slice(0, k).join(" ").replace(/\s+(number|phone|mobile|is|as|with)$/i, "").trim() || "Contact", num};
+    }
+    return rest ? {name: rest, num: ""} : {name: "", num: ""};
+  }
   const _h = handle;
   handle = async function (text, tapAt = 0) {
     const plain = String(text || "").trim().replace(/[!?।]+$/, "").replace(/\.$/, "").replace(/^(hey |hi |ok )?jarvis[, ]*/i, "").trim();
@@ -190,6 +219,20 @@
       if (i >= 0) contacts[i].ig = user; else contacts.push({name, phone: hit ? hit.phone : "", ig: user});
       store.set("jarvis.contacts", contacts);
       const m = `Saved. ${name}'s Instagram is @${user}.`; say(m); speak(`Saved ${name}'s Instagram.`, "en-IN"); return;
+    }
+    /* ADD_CONTACT_PATCH: "add contact Rahul 98450 12345" / "save Rahul's number as nine eight four ..." */
+    const ac = addContactMatch(plain);
+    if (ac) {
+      you(text);
+      if (!ac.num) { const m = "Tell me the name and the number together, like: add contact Rahul 98450 12345."; say(m); speak(m, "en-IN"); return; }
+      const name = ac.name.replace(/\b\w/g, c => c.toUpperCase());
+      const i = contacts.findIndex(c => norm(c.name) === norm(name));
+      if (i >= 0) contacts[i].phone = ac.num; else contacts.push({name, phone: ac.num, ig: ""});
+      store.set("jarvis.contacts", contacts);
+      let m = `Saved ${name}: ${ac.num.replace(/(\d{5})(\d{5})$/, "$1 $2")}. Now say: send ${name} hi on WhatsApp.`;
+      if (AJ && AJ.addContact) { try { if (AJ.addContact(name, ac.num)) m += " I also opened your phone's contacts with it filled in: tap Save."; } catch {} }
+      else if (AJ) m += " Install the new JARVIS app (2.4) so I can put it in your phone's contacts too.";
+      say(m); speak(`Saved ${name}.`, "en-IN"); return;
     }
     if (SYNC.test(plain) && !/\bsend|message|call\b/i.test(plain)) {
       you(text);
@@ -275,7 +318,7 @@
     return _pick.apply(this, arguments);
   };
 
-  HELP.splice(5, 0, ["📇 CONTACTS", AJ ? "Say “sync my contacts” and tap Allow: then “send Rahul hi on WhatsApp” or “call mom” works for anyone in your phone. “Save Rahul's Instagram as rahul underscore 123” saves an Instagram ID."
+  HELP.splice(5, 0, ["📇 CONTACTS", AJ ? "Say “sync my contacts” and tap Allow: then “send Rahul hi on WhatsApp” or “call mom” works for anyone in your phone. “Save Rahul's Instagram as rahul underscore 123” saves an Instagram ID. “Add contact Rahul 98450 12345” saves a new number."
     : "CONTACTS → IMPORT CONTACTS FILE (contacts.google.com → Export → vCard): then “send Rahul hi on WhatsApp” works for anyone. “Save Rahul's Instagram as rahul underscore 123”."],
     ["🗣️ VOICE", "“Change your voice”: I switch to another female voice and remember it."]);
   window.JARVIS_BOOK = {add: saveBook, get list() { return book; }};

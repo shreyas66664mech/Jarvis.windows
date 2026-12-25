@@ -19,11 +19,16 @@ html.hand:not(.study) #pet{filter:hue-rotate(272deg) saturate(1.1)}
 @keyframes hblink{50%{opacity:.3}}
 #handBox video{display:block;width:100%;height:112px;object-fit:cover;transform:scaleX(-1)}
 #handBox .g{padding:4px 7px;color:#fff;font:600 11px var(--body);min-height:15px}
-#handBox.lesson{width:230px}
+#handBox.lesson{width:250px}
 #gLesson{display:none;padding:6px 8px;background:rgba(180,77,255,.18);border-top:1px solid #b44dff;color:#fff;font:700 15px/1.25 var(--body);text-align:center}
 #gLesson b{display:block;font-size:28px;line-height:1.1}
 #gLesson small{display:block;color:#e7c9ff;font:600 11px var(--body);margin-top:3px}
 #gLesson.pass{background:rgba(34,224,122,.25)}
+#gLesson .sign{display:block;font-size:44px;line-height:1.15;filter:drop-shadow(0 0 10px #b44dff) drop-shadow(0 0 4px #d18bff);animation:gwave 1.6s ease-in-out infinite;transform-origin:50% 80%}
+#gLesson .how{display:block;text-align:left;font:600 11px/1.3 var(--body);color:#fff;margin-top:4px}
+#gLesson .how i{font-style:normal;color:#d18bff;font-weight:800}
+#gLesson .ex{display:block;text-align:left;margin-top:5px;padding:4px 6px;border-radius:4px;background:rgba(255,216,77,.14);border:1px solid #ffd84d;color:#ffe98a;font:600 11px/1.3 var(--body)}
+@keyframes gwave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg) scale(1.06)}}
 #handBox.lesson #gLesson{display:block}
 .gguide{margin:3px 0 4px;padding:3px 6px;border:1px solid rgba(180,77,255,.35);border-left:3px solid #b44dff;opacity:.75}
 .gguide.on{opacity:1;background:rgba(180,77,255,.12);box-shadow:0 0 10px rgba(180,77,255,.35) inset}
@@ -248,12 +253,12 @@ function gesture(pose) {
 }
 /* ---------------- GESTURE_LESSON_PATCH: guided lesson, one gesture at a time ---------------- */
 const G_STEPS = [
-  {pose: "open", ic: "✋", nm: "Open palm", does: "I listen", tell: "Show me your open palm. All five fingers spread, palm facing the camera.", tip: "Hold your hand flat and still, fingers wide apart, about one arm away from the camera."},
-  {pose: "fist", ic: "✊", nm: "Fist", does: "I stop talking", tell: "Now make a fist and hold it.", tip: "Close all fingers tightly, thumb on the side, and keep it still."},
-  {pose: "thumbs_up", ic: "👍", nm: "Thumbs up", does: "Yes", tell: "Now thumbs up. Close your fingers and point your thumb to the ceiling.", tip: "Make a fist first, then lift only your thumb straight up."},
-  {pose: "thumbs_down", ic: "👎", nm: "Thumbs down", does: "No", tell: "Now thumbs down. Point your thumb to the floor.", tip: "Make a fist, then point only your thumb straight down."},
-  {pose: "peace", ic: "✌️", nm: "Peace sign", does: "I repeat my last answer", tell: "Now show a peace sign. Index and middle finger up, like the letter V.", tip: "Only two fingers up, the other fingers closed, palm facing the camera."},
-  {pose: "point", ic: "☝️", nm: "Point", does: "Just shows I see you", tell: "Last one. Point up with only your index finger.", tip: "Only the index finger up, all other fingers closed."},
+  {pose: "open", ex: "Example: JARVIS is quiet and you want to ask something. Show your palm and he starts listening.", ic: "✋", nm: "Open palm", does: "I listen", tell: "Show me your open palm. All five fingers spread, palm facing the camera.", tip: "Hold your hand flat and still, fingers wide apart, about one arm away from the camera."},
+  {pose: "fist", ex: "Example: JARVIS is talking too long. Make a fist and he stops.", ic: "✊", nm: "Fist", does: "I stop talking", tell: "Now make a fist and hold it.", tip: "Close all fingers tightly, thumb on the side, and keep it still."},
+  {pose: "thumbs_up", ex: "Example: JARVIS asks, shall I send this WhatsApp message? Thumbs up sends it.", ic: "👍", nm: "Thumbs up", does: "Yes", tell: "Now thumbs up. Close your fingers and point your thumb to the ceiling.", tip: "Make a fist first, then lift only your thumb straight up."},
+  {pose: "thumbs_down", ex: "Example: thumbs down says no and cancels it.", ic: "👎", nm: "Thumbs down", does: "No", tell: "Now thumbs down. Point your thumb to the floor.", tip: "Make a fist, then point only your thumb straight down."},
+  {pose: "peace", ex: "Example: you missed what JARVIS said. Show peace and he says it again.", ic: "✌️", nm: "Peace sign", does: "I repeat my last answer", tell: "Now show a peace sign. Index and middle finger up, like the letter V.", tip: "Only two fingers up, the other fingers closed, palm facing the camera."},
+  {pose: "point", ex: "Example: point just shows JARVIS your hand is there; it does nothing else here.", ic: "☝️", nm: "Point", does: "Just shows I see you", tell: "Last one. Point up with only your index finger.", tip: "Only the index finger up, all other fingers closed."},
 ];
 const LESSON = {on: false, i: 0, tries: 0, waiting: true, passed: new Set(), to: 0, run: 0};
 const LESSON_CMD = /\b(teach me (the |hand |my )?(hand )?gestures?|(gesture|hand|gestures) (lesson|tutorial|training)|how (do i|to) (use|do) (the )?(hand )?gestures?)\b/;
@@ -265,6 +270,10 @@ function lessonBeep(ok) {
     o.start(); o.stop(a.currentTime + (ok ? 0.18 : 0.3)); o.onended = () => a.close();
   } catch {}
 }
+function lessonCard(st, head) {                  // LESSON_EXAMPLES_PATCH: picture + how + example
+  return `<span class="sign">${st.ic}</span>${st.nm} = ${st.does}<small>${head}</small>` +
+    `<span class="how"><i>HOW:</i> ${st.tip}</span><span class="ex">💡 ${st.ex}</span>`;
+}
 function lessonShow(html, pass) { const el = $("gLesson"); if (el) { el.innerHTML = html; el.classList.toggle("pass", !!pass); } }
 async function lessonStep() {
   const run = LESSON.run;
@@ -272,7 +281,7 @@ async function lessonStep() {
   if (LESSON.i >= G_STEPS.length) return lessonEnd(false);
   const st = G_STEPS[LESSON.i], retry = LESSON.tries > 0, text = retry ? "Try again. " + st.tip : st.tell;
   LESSON.waiting = true; clearTimeout(LESSON.to); drawModes();
-  lessonShow(`<b>${st.ic}</b>${st.nm}<small>${LESSON.i + 1} / ${G_STEPS.length} · ${retry ? st.tip : st.does}</small>`);
+  lessonShow(lessonCard(st, retry ? "Try again" : `${LESSON.i + 1} / ${G_STEPS.length}`));   // LESSON_EXAMPLES_PATCH
   say(`${st.ic} Step ${LESSON.i + 1} of ${G_STEPS.length}: ${text}`);
   await speak(text, "en-IN");                     // start the timer only after I finish speaking
   if (!LESSON.on || run !== LESSON.run) return;
@@ -291,10 +300,10 @@ function lessonPose(pose, held) {                 // called by handTick while th
   const st = G_STEPS[LESSON.i];
   if (pose !== st.pose || held < (st.pose === "point" ? 600 : G_HOLD[st.pose] || 600)) return;
   LESSON.waiting = true; clearTimeout(LESSON.to); LESSON.passed.add(st.pose); lessonBeep(true);
-  lessonShow(`<b>✅</b>Good! Passed<small>${st.ic} ${st.nm} = ${st.does}</small>`, true);
-  say(`✅ Good! Passed: ${st.ic} ${st.nm} = ${st.does}.`); drawModes();
+  lessonShow(`<span class="sign">✅</span>Good! Passed<small>${st.ic} ${st.nm} = ${st.does}</small><span class="ex">💡 ${st.ex}</span>`, true);
+  say(`✅ Good! Passed: ${st.ic} ${st.nm} = ${st.does}. 💡 ${st.ex}`); drawModes();
   const run = LESSON.run;
-  speak("Good!", "en-IN").then(() => setTimeout(() => { if (LESSON.on && run === LESSON.run) { LESSON.i++; LESSON.tries = 0; lessonStep(); } }, 500));
+  speak("Good! Passed. " + st.ex, "en-IN").then(() => setTimeout(() => { if (LESSON.on && run === LESSON.run) { LESSON.i++; LESSON.tries = 0; lessonStep(); } }, 500));
 }
 async function lessonStart() {
   if (!V6.hand) await handOn();

@@ -37,7 +37,7 @@
 </div></div>`);
   const box = document.getElementById("petPick");
   const pet = () => { const v = localStorage.getItem(KEY); return v === "boy" || v === "girl" || v === "dragon" ? v : ""; };
-  const robotSrc = w => "robot3d.html?embed=1&who=" + w;
+  const robotSrc = w => "robot_pet.html?embed=1&who=" + w;   // the picture robots (robot3d.html kept but not used)
 
   // put the chosen pet into the dashboard orb (and the study-board teacher)
   function apply() {

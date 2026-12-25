@@ -1,33 +1,103 @@
-# J.A.R.V.I.S. — Windows
+# J.A.R.V.I.S. — your personal AI voice assistant
 
-**Open it in a browser (no pen drive needed):** https://shreyas66664mech.github.io/Jarvis.windows/
+**Free · English + ಕನ್ನಡ · Windows PC, Android phone and any web browser**
 
-Chrome or Edge on any PC. Tap **ACTIVATE**, allow the microphone, add your Gemini API key in **SETTINGS** (it stays only in that browser).
-To install it like an app: in Chrome/Edge click the **Install** icon in the address bar.
+Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*, *"copy this file to Documents"*, *"teach me physics"*.
 
-## What works in the browser
-- "Hey JARVIS" wake word, owner voice lock ("Hey JARVIS, learn my voice"), guest mode (blue)
-- Gesture mode with the webcam (purple): open palm = listen, fist = stop, 👍/👎 = yes/no, ✌️ = repeat
-- Gemini brain in English and ಕನ್ನಡ, memory, reminders + alarm, deadlines, daily briefing with weather
-- Study mode: teacher on a green chalkboard with formulas, diagrams and 3D
-- YouTube, Google, Maps, WhatsApp links
+![JARVIS dashboard](docs/dashboard.jpg)
 
-## Only in the full Windows version (`windows/` folder, runs from the pen drive)
-Opening PC apps, CPU/RAM/battery alerts, indexing your files, hand mode that moves the mouse, the floating desktop pet.
+| Get it | Version | Size | Link |
+|---|---|---|---|
+| 💻 **Windows PC** (controls the whole computer) | **5.0** | 875 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS_PC_v5.0.zip) |
+| 📱 **Android app** | **2.4** | 0.3 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS.apk) |
+| 🌐 **Website** (no install, any phone or PC) | final | — | [Phone site](https://shreyas66664mech.github.io/jarvis/) · [Windows site](https://shreyas66664mech.github.io/Jarvis.windows/) |
 
-Run it on a PC with Python 3.13:
-```
-cd windows
-pip install -r requirements.txt
-python start_jarvis.py
-```
-Put your Gemini key in `windows/key.txt` (this file is never uploaded). Voice models go in `windows/models/` (not uploaded: too big).
+All versions: [Releases page](https://github.com/shreyas66664mech/Jarvis.windows/releases)
 
-## First-time setup
-The first time you open JARVIS on a computer, a SETUP screen walks you through 4 steps: your name and Gemini key, recording your owner voice, a voice command test, and a hand gesture test. Press SETUP on the start screen to run it again.
+---
 
-## Voice check
-If JARVIS doesn't hear you, press **VOICE CHECK** (or say "voice check"). It shows live: microphone permission, voice-file download, sound level, speech, the "Hey JARVIS" score, owner-voice match and what Gemini heard. The line at the bottom says what to fix.
+## Before you start: get your free Gemini key (2 minutes, one time)
+JARVIS's brain is Google Gemini. Every user needs their **own free key**.
+1. Open **https://aistudio.google.com/apikey** and sign in with your Google account.
+2. Click **Create API key** and copy it (it starts with `AIza…`).
+3. Paste it into JARVIS when it asks. The key stays only on **your** device; it is never uploaded.
 
-## PC automation from the website
-A website can't control Windows by itself. Run **`windows/Start Website Bridge.bat`** (or the same file on the pen drive) and keep its window open. It only listens on this computer (127.0.0.1:8770) and only accepts the JARVIS website. Then say **"Hey JARVIS, automation mode on"** (your voice only). Try "open notepad", "volume 30", "dark mode", "organise my downloads", "lock the computer", "take a screenshot", "how is my computer doing". If Chrome/Edge asks to allow access to apps on this device, click Allow.
+---
+
+## 💻 Install on a Windows PC (Windows 10 or 11)
+1. Click [**Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS_PC_v5.0.zip) and wait for the 875 MB file.
+2. Right-click `JARVIS_PC_v5.0.zip` → **Extract All…** → **Extract**. Any folder works, even a pen drive.
+3. Open the new `JARVIS` folder and double-click **`START JARVIS.exe`**.
+   - If Windows shows *"Windows protected your PC"*: click **More info** → **Run anyway**. (This appears for any new app that isn't from a big company.)
+4. The first time, paste your **Gemini key** when JARVIS asks.
+5. Say **"Hey Jarvis"** … then your command. Say **"help"** to see everything.
+
+**Optional, recommended:**
+- Double-click **`Record My Voice.bat`** inside `JARVIS\JARVIS`, so JARVIS obeys **only your voice**.
+- Say **"learn my face"** in front of the webcam, so JARVIS also knows you by face when it starts.
+
+Nothing else to install: Python and everything JARVIS needs are already inside the folder.
+
+---
+
+## 📱 Install on an Android phone
+1. On the phone, open this page and tap [**Download APK**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS.apk)
+   (or open the [phone website](https://shreyas66664mech.github.io/jarvis/) and tap **⬇ GET JARVIS**).
+2. Open the downloaded **JARVIS.apk** (from the notification or the *Downloads* app).
+3. If the phone says *"For your security, your phone is not allowed to install unknown apps"*: tap **Settings** → turn on **Allow from this source** → go back.
+4. Tap **Install** → **Open**.
+5. Tap **ACTIVATE J.A.R.V.I.S.**, allow the **microphone**, then **SETTINGS** → add your name and Gemini key.
+6. Say **"sync my contacts"** and tap **Allow**, so *"send Mom hi on WhatsApp"* and *"call Ravi"* work for everyone in your phone.
+
+If Google Play Protect warns about an unknown app, tap **More details** → **Install anyway**.
+
+## 🍎 iPhone / iPad
+There is no App Store app. Open the [phone website](https://shreyas66664mech.github.io/jarvis/) in **Safari** → tap **Share** → **Add to Home Screen**. It opens like an app.
+
+## 🌐 Use it in a browser (no install)
+Open the [phone site](https://shreyas66664mech.github.io/jarvis/) or the [Windows site](https://shreyas66664mech.github.io/Jarvis.windows/) in **Chrome or Edge** → tap **ACTIVATE** → allow the microphone → add your Gemini key in **SETTINGS**.
+To keep it like an app: Chrome/Edge menu → **Install app** (or tap **⬇ GET JARVIS** → *Install this website as an app*).
+
+---
+
+## What you can say (examples)
+| Do this | Say |
+|---|---|
+| Open things step by step | "open settings" → "open accessibility" → "go back" |
+| Folders and files | "open documents" → "open college" → "open notes.pdf" |
+| Copy / move files | "copy notes to documents", "cut photos" … "paste here" |
+| Click anything on screen | "click save", "open the downloads tab" |
+| YouTube | "play Believer on YouTube" (ads are skipped automatically), "skip ad" |
+| Search a website | "go to Amazon and search iPhone 15", "search Inception on IMDb" |
+| Download | "download it" (presses the page's Download button) |
+| Messages and calls | "send Mom I'm coming on WhatsApp", "call Ravi", "add contact Ravi 98450 12345" |
+| Study | "study mode on" → "teach me Newton's laws" |
+| Reading and health | "read this to me", "eye care mode on", "how long have I used the laptop today" |
+| Reminders | "remind me in 10 minutes to drink water", "set an alarm for 6 am" |
+| Hand gestures (PC) | "hand mode on" → JARVIS teaches every sign with pictures |
+| Stop | "go" hides the dashboard · "okay stop Jarvis" / "Jarvis take rest" switches it off |
+
+Modes (guest, study, hand, eye care…) are changed **only by the owner's voice**.
+
+---
+
+## Privacy
+- Your Gemini key, voice print, face print, contacts, notes and memory stay **only on your device**.
+- The downloads contain **no personal data** from anyone.
+- Only your spoken or typed question is sent to Google Gemini to get an answer.
+
+## Problems?
+| Problem | Fix |
+|---|---|
+| JARVIS doesn't hear me | Say or press **VOICE CHECK**: it shows what's wrong (microphone, permission, volume). |
+| "Windows protected your PC" | **More info** → **Run anyway**. |
+| Phone won't install the APK | Allow *Install unknown apps* for your browser or Files app (step 3 above). |
+| Answers are slow | Check the internet. JARVIS re-sends slow requests by itself after 5 seconds. |
+| It doesn't obey me | Record your voice again (PC: `Record My Voice.bat`; web: "learn my voice"). |
+
+## For developers
+- `windows/` — older source of the PC version (the full, current PC app is in the [Release zip](https://github.com/shreyas66664mech/Jarvis.windows/releases/latest)).
+- Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`.
+- PC automation from the website: run `windows/Start Website Bridge.bat` (listens only on this computer, 127.0.0.1:8770), then say *"automation mode on"*.
+
+Made by **[shreyas66664mech](https://github.com/shreyas66664mech)**.

@@ -19,10 +19,24 @@ html.hand:not(.study) #pet{filter:hue-rotate(272deg) saturate(1.1)}
 @keyframes hblink{50%{opacity:.3}}
 #handBox video{display:block;width:100%;height:112px;object-fit:cover;transform:scaleX(-1)}
 #handBox .g{padding:4px 7px;color:#fff;font:600 11px var(--body);min-height:15px}
+#handBox.lesson{width:230px}
+#gLesson{display:none;padding:6px 8px;background:rgba(180,77,255,.18);border-top:1px solid #b44dff;color:#fff;font:700 15px/1.25 var(--body);text-align:center}
+#gLesson b{display:block;font-size:28px;line-height:1.1}
+#gLesson small{display:block;color:#e7c9ff;font:600 11px var(--body);margin-top:3px}
+#gLesson.pass{background:rgba(34,224,122,.25)}
+#handBox.lesson #gLesson{display:block}
+.gguide{margin:3px 0 4px;padding:3px 6px;border:1px solid rgba(180,77,255,.35);border-left:3px solid #b44dff;opacity:.75}
+.gguide.on{opacity:1;background:rgba(180,77,255,.12);box-shadow:0 0 10px rgba(180,77,255,.35) inset}
+.gguide .gt{font:700 10px var(--head);letter-spacing:.08em;color:#e7c9ff;margin-bottom:2px}
+.gguide .gr{display:flex;gap:6px;font:600 11px var(--body);color:#cbb;padding:1px 2px}
+.gguide .gr span:first-child{width:18px;text-align:center}
+.gguide .gr em{font-style:normal;flex:1}
+.gguide .gr.cur{background:#b44dff;color:#fff;border-radius:3px}
+.gguide .gr.ok em::after{content:" ✅"}
 #v6dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:#2dff7a;transition:transform .08s}`;
   const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
   document.body.insertAdjacentHTML("beforeend",
-    `<div id="handBox" aria-live="polite"><div class="h"><span>GESTURE MODE</span><i>● LIVE</i></div><video id="handVid" playsinline muted></video><div class="g" id="handG">Show your hand</div></div>`);
+    `<div id="handBox" aria-live="polite"><div class="h"><span>GESTURE MODE</span><i>● LIVE</i></div><video id="handVid" playsinline muted></video><div class="g" id="handG">Show your hand</div><div id="gLesson"></div></div>`);
 })();
 
 const V6 = {
@@ -232,6 +246,80 @@ function gesture(pose) {
     if (V6.lastSay) speak(V6.lastSay, /[\u0C80-\u0CFF]/.test(V6.lastSay) ? "kn-IN" : "en-IN");
   }
 }
+/* ---------------- GESTURE_LESSON_PATCH: guided lesson, one gesture at a time ---------------- */
+const G_STEPS = [
+  {pose: "open", ic: "✋", nm: "Open palm", does: "I listen", tell: "Show me your open palm. All five fingers spread, palm facing the camera.", tip: "Hold your hand flat and still, fingers wide apart, about one arm away from the camera."},
+  {pose: "fist", ic: "✊", nm: "Fist", does: "I stop talking", tell: "Now make a fist and hold it.", tip: "Close all fingers tightly, thumb on the side, and keep it still."},
+  {pose: "thumbs_up", ic: "👍", nm: "Thumbs up", does: "Yes", tell: "Now thumbs up. Close your fingers and point your thumb to the ceiling.", tip: "Make a fist first, then lift only your thumb straight up."},
+  {pose: "thumbs_down", ic: "👎", nm: "Thumbs down", does: "No", tell: "Now thumbs down. Point your thumb to the floor.", tip: "Make a fist, then point only your thumb straight down."},
+  {pose: "peace", ic: "✌️", nm: "Peace sign", does: "I repeat my last answer", tell: "Now show a peace sign. Index and middle finger up, like the letter V.", tip: "Only two fingers up, the other fingers closed, palm facing the camera."},
+  {pose: "point", ic: "☝️", nm: "Point", does: "Just shows I see you", tell: "Last one. Point up with only your index finger.", tip: "Only the index finger up, all other fingers closed."},
+];
+const LESSON = {on: false, i: 0, tries: 0, waiting: true, passed: new Set(), to: 0, run: 0};
+const LESSON_CMD = /\b(teach me (the |hand |my )?(hand )?gestures?|(gesture|hand|gestures) (lesson|tutorial|training)|how (do i|to) (use|do) (the )?(hand )?gestures?)\b/;
+const LESSON_STOP = /\b(stop|skip|end|cancel|close|exit) (the |this )?(gesture |hand )?(lesson|tutorial|training)\b/;
+function lessonBeep(ok) {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = ok ? 880 : 330; g.gain.value = 0.12; o.connect(g); g.connect(a.destination);
+    o.start(); o.stop(a.currentTime + (ok ? 0.18 : 0.3)); o.onended = () => a.close();
+  } catch {}
+}
+function lessonShow(html, pass) { const el = $("gLesson"); if (el) { el.innerHTML = html; el.classList.toggle("pass", !!pass); } }
+async function lessonStep() {
+  const run = LESSON.run;
+  if (!LESSON.on) return;
+  if (LESSON.i >= G_STEPS.length) return lessonEnd(false);
+  const st = G_STEPS[LESSON.i], retry = LESSON.tries > 0, text = retry ? "Try again. " + st.tip : st.tell;
+  LESSON.waiting = true; clearTimeout(LESSON.to); drawModes();
+  lessonShow(`<b>${st.ic}</b>${st.nm}<small>${LESSON.i + 1} / ${G_STEPS.length} · ${retry ? st.tip : st.does}</small>`);
+  say(`${st.ic} Step ${LESSON.i + 1} of ${G_STEPS.length}: ${text}`);
+  await speak(text, "en-IN");                     // start the timer only after I finish speaking
+  if (!LESSON.on || run !== LESSON.run) return;
+  HAND.pose = "none"; HAND.since = Date.now(); LESSON.waiting = false;
+  LESSON.to = setTimeout(() => lessonMiss(run), 15000);
+}
+function lessonMiss(run) {
+  if (!LESSON.on || run !== LESSON.run || LESSON.waiting) return;
+  lessonBeep(false);
+  if (LESSON.tries === 0) { LESSON.tries = 1; return lessonStep(); }
+  const st = G_STEPS[LESSON.i]; say(`⏭️ Skipped ${st.nm}. We can practise it later.`);
+  LESSON.i++; LESSON.tries = 0; lessonStep();
+}
+function lessonPose(pose, held) {                 // called by handTick while the lesson runs (no actions happen)
+  if (!LESSON.on || LESSON.waiting) return;
+  const st = G_STEPS[LESSON.i];
+  if (pose !== st.pose || held < (st.pose === "point" ? 600 : G_HOLD[st.pose] || 600)) return;
+  LESSON.waiting = true; clearTimeout(LESSON.to); LESSON.passed.add(st.pose); lessonBeep(true);
+  lessonShow(`<b>✅</b>Good! Passed<small>${st.ic} ${st.nm} = ${st.does}</small>`, true);
+  say(`✅ Good! Passed: ${st.ic} ${st.nm} = ${st.does}.`); drawModes();
+  const run = LESSON.run;
+  speak("Good!", "en-IN").then(() => setTimeout(() => { if (LESSON.on && run === LESSON.run) { LESSON.i++; LESSON.tries = 0; lessonStep(); } }, 500));
+}
+async function lessonStart() {
+  if (!V6.hand) await handOn();
+  Object.assign(LESSON, {on: true, i: 0, tries: 0, waiting: true, passed: new Set(), run: LESSON.run + 1});
+  $("handBox").classList.add("lesson");
+  const m = "Gesture lesson. I will show you each hand sign. Do it in front of the camera and hold it until you hear a beep. Say stop the lesson any time.";
+  say("✋ " + m); await speak(m, "en-IN");
+  lessonStep();
+}
+function lessonEnd(stopped) {
+  if (!LESSON.on) return;
+  LESSON.on = false; LESSON.run++; clearTimeout(LESSON.to);
+  $("handBox").classList.remove("lesson"); lessonShow("");
+  store.set("jarvis.gestureLessonDone", true); drawModes();
+  const m = stopped ? `Lesson stopped. You passed ${LESSON.passed.size} of ${G_STEPS.length}. Say teach me gestures to practise again.`
+    : `Lesson done: you passed ${LESSON.passed.size} of ${G_STEPS.length}. ${LESSON.passed.size === G_STEPS.length ? "Great job!" : "Say teach me gestures to practise again."}`;
+  say("🎓 " + m); speak(m, "en-IN");
+}
+function gestureGuide() {
+  const rows = G_STEPS.map((st, k) => {
+    const cur = LESSON.on && k === LESSON.i, ok = LESSON.on && LESSON.passed.has(st.pose);
+    return `<div class="gr${cur ? " cur" : ""}${ok ? " ok" : ""}"><span>${st.ic}</span><em>${st.nm}</em><span>${st.does}</span></div>`;
+  }).join("");
+  return `<div class="gguide${V6.hand ? " on" : ""}"><div class="gt">✋ GESTURES${LESSON.on ? " · LESSON" : ""}</div>${rows}</div>`;
+}
 function handTick() {
   if (!V6.hand || !HAND.lm) return;
   const v = $("handVid");
@@ -243,7 +331,8 @@ function handTick() {
       if (pose !== HAND.pose) { HAND.pose = pose; HAND.since = now; HAND.done = false; }
       $("handG").textContent = G_NAME[pose] || "Show your hand";
       const need = G_HOLD[pose];
-      if (need && !HAND.done && now - HAND.since >= need) { HAND.done = true; gesture(pose); }
+      if (LESSON.on) lessonPose(pose, now - HAND.since);                 // GESTURE_LESSON_PATCH: practice only
+      else if (need && !HAND.done && now - HAND.since >= need) { HAND.done = true; gesture(pose); }
     }
   } catch (e) { console.warn("hand:", e); }
   HAND.timer = setTimeout(handTick, 90);
@@ -270,6 +359,7 @@ async function handOn() {
   return true;
 }
 function handOff() {
+  if (LESSON.on) { LESSON.on = false; LESSON.run++; clearTimeout(LESSON.to); $("handBox").classList.remove("lesson"); }
   V6.hand = false; clearTimeout(HAND.timer);
   try { HAND.stream && HAND.stream.getTracks().forEach(t => t.stop()); } catch {}
   HAND.stream = null; $("handBox").classList.remove("on"); applyTheme(); drawModes();
@@ -293,10 +383,17 @@ const _handle = handle;
 handle = async function (text, tapAt = 0) {
   const plain = String(text || "").toLowerCase().replace(/[.,!?।]+/g, "").replace(/^(hey |hi |ok )?jarvis[, ]*/, "").trim();
   const g = guestCmd(plain), hd = handCmd(plain);
-  const modeCmd = g !== null || hd !== null || LEARN_VOICE.test(plain) || FORGET_VOICE.test(plain) || STUDY_ON.test(plain) || STUDY_OFF.test(plain);
+  const lc = LESSON_CMD.test(plain), ls = LESSON.on && LESSON_STOP.test(plain);
+  const modeCmd = lc || ls || g !== null || hd !== null || LEARN_VOICE.test(plain) || FORGET_VOICE.test(plain) || STUDY_ON.test(plain) || STUDY_OFF.test(plain);
   if (modeCmd && tapAt) {
     you(text); const m = "Modes change only by my owner's voice. Say it to me: “Hey JARVIS, …”.";
     say(m); speak(m, "en-IN"); return;
+  }
+  if (ls) { you(text); lessonEnd(true); return; }                   // GESTURE_LESSON_PATCH
+  if (lc) {
+    you(text);
+    try { await lessonStart(); } catch (e) { say(e.message); speak(e.message, "en-IN"); }
+    return;
   }
   if (g !== null) {
     you(text);
@@ -312,7 +409,9 @@ handle = async function (text, tapAt = 0) {
     try {
       await handOn();
       const m = "Gesture mode on. Open palm: I listen. Fist: I stop. Thumbs up or down: yes or no. Peace sign: I repeat.";
-      say(m); speak("Gesture mode on.", "en-IN");
+      say(m);
+      if (!store.get("jarvis.gestureLessonDone", false)) { await speak("Gesture mode on. First, a short lesson.", "en-IN"); lessonStart(); }   // GESTURE_LESSON_PATCH
+      else speak("Gesture mode on. Say teach me gestures for a lesson.", "en-IN");
     } catch (e) { say(e.message); speak(e.message, "en-IN"); }
     return;
   }
@@ -333,7 +432,7 @@ drawModes = function () {
   const lock = V6.enrolling ? row(true, "OWNER VOICE", "LEARNING…", true)
     : !V6.owner ? row(false, "OWNER VOICE", "NOT SET", true)
     : row(!V6.guest, "OWNER VOICE", V6.guest ? "GUEST" : "LOCKED");
-  const extra = lock + row(V6.guest, "GUEST MODE", V6.guest ? "ON" : "OFF") + row(V6.hand, "GESTURE MODE", V6.hand ? "ON" : "OFF") +
+  const extra = lock + row(V6.guest, "GUEST MODE", V6.guest ? "ON" : "OFF") + row(V6.hand, "GESTURE MODE", LESSON.on ? "LESSON" : V6.hand ? "ON" : "OFF") + gestureGuide() +
     row(V6.engine, "VOICE ENGINE", V6.engine ? "<span id=\"v6dot\"></span>ON-PHONE" : V6.engineFailed ? "BASIC" : "—", V6.engineFailed);
   const hint = el.querySelector(".hint");
   if (hint) { hint.insertAdjacentHTML("beforebegin", extra); hint.textContent = V6.owner ? "Say “guest mode on / off”, “gesture mode on / off”, “study mode on / off”." : "Say “Hey JARVIS, learn my voice” so only you can control me."; }
@@ -341,6 +440,7 @@ drawModes = function () {
 HELP.splice(1, 0,
   ["🛡️ OWNER VOICE", "“Hey JARVIS, learn my voice” once (3 short sentences). Then I only obey you. “Forget my voice” to remove it."],
   ["👥 GUEST MODE", "“Guest mode on”: everyone can use me (blue screen). “Guest mode off”: only you again."],
-  ["✋ GESTURE MODE", "“Gesture mode on”: the front camera reads your hand (purple screen). Open palm = listen, fist = stop, 👍 / 👎 = yes / no, ✌️ = repeat. “Gesture mode off” to close."]);
+  ["✋ GESTURE MODE", "“Gesture mode on”: the front camera reads your hand (purple screen). Open palm = listen, fist = stop, 👍 / 👎 = yes / no, ✌️ = repeat. “Gesture mode off” to close."],
+  ["🎓 GESTURE LESSON", "“Teach me gestures”: I teach each hand sign one by one and tell you when you pass. “Stop the lesson” to end it."]);
 
 applyTheme(); drawModes();

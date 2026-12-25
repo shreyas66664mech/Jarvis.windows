@@ -6,6 +6,13 @@
 <meta name="referrer" content="no-referrer">
 <title>J.A.R.V.I.S. // WINDOWS</title>
 <meta name="claude:search" content="A voice assistant dashboard in a red and cyan Iron Man style HUD, with a small red robot-dragon spinning inside a glass sphere. Say Hey JARVIS or type a command to get answers, play YouTube, search Google, or open WhatsApp, Instagram and phone calls for saved contacts. Works on phones and computers, in English and Kannada.">
+<meta name="description" content="JARVIS: a voice assistant in an Iron Man style HUD. Say Hey JARVIS to ask questions, learn with the study board, set reminders, play music and more. English and Kannada.">
+<meta property="og:title" content="J.A.R.V.I.S.">
+<meta property="og:description" content="Voice assistant in an Iron Man style HUD. English and Kannada.">
+<meta property="og:image" content="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--acc:255,45,61;--dk1:120,10,22;--dk2:45,8,16;--dk3:140,10,25;--dk4:20,6,12;--red:#ff2d3d;--redglow:rgba(var(--acc),.45);--cy:#4fe3ff;--ink:#d8f6ff;--dim:#8fbccb;--bg:#050a12;
@@ -386,6 +393,7 @@ requestAnimationFrame(frame);
 <script src="pc_bridge.js?v=20261224_pc3"></script>
 <script src="contacts_plus.js?v=20261224_cp2"></script>
 <script src="pet_choice.js?v=20261225_pet5"></script>
+<script src="jarvis_plus.js?v=20261225_plus1"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

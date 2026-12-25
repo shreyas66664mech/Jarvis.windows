@@ -37,16 +37,17 @@
 </div></div>`);
   const box = document.getElementById("petPick");
   const pet = () => { const v = localStorage.getItem(KEY); return v === "boy" || v === "girl" || v === "dragon" ? v : ""; };
-  const robotSrc = w => "robot_pet.html?embed=1&who=" + w;   // the picture robots (robot3d.html kept but not used)
+  const GLB = {boy: true, girl: false};   // true = real 3D model (models3d/<who>.glb), false = picture robot
+  const robotSrc = w => (GLB[w] ? "robot_glb.html" : "robot_pet.html") + "?embed=1&who=" + w;
 
   // put the chosen pet into the dashboard orb (and the study-board teacher)
   function apply() {
     const p = pet() || "boy";
     document.querySelectorAll("iframe").forEach(f => {
       const s = f.getAttribute("src") || "";
-      if (p === "dragon") { if (/^robot(3d|_pet)\.html/.test(s)) f.setAttribute("src", f.dataset.dragon || "pet.html"); return; }
+      if (p === "dragon") { if (/^robot(3d|_pet|_glb)\.html/.test(s)) f.setAttribute("src", f.dataset.dragon || "pet.html"); return; }
       if (/^pet\.html/.test(s)) { f.dataset.dragon = s; f.setAttribute("src", robotSrc(p)); }
-      else if (/^robot(3d|_pet)\.html/.test(s) && !s.includes("who=" + p)) f.setAttribute("src", robotSrc(p));
+      else if (/^robot(3d|_pet|_glb)\.html/.test(s) && !s.includes("who=" + p)) f.setAttribute("src", robotSrc(p));
     });
   }
   new MutationObserver(() => { if (pet() !== "dragon") apply(); }).observe(document.body, {childList: true, subtree: true});
@@ -95,7 +96,7 @@
     if (pet() === "dragon") return _petMsg.apply(this, arguments);
     const [expr, talking] = exprNow();
     document.querySelectorAll("iframe").forEach(f => {
-      if (/^robot(3d|_pet)\.html/.test(f.getAttribute("src") || "")) try { f.contentWindow.postMessage({embed: true, expr, talking}, "*"); } catch {}
+      if (/^robot(3d|_pet|_glb)\.html/.test(f.getAttribute("src") || "")) try { f.contentWindow.postMessage({embed: true, expr, talking}, "*"); } catch {}
     });
   };
   setInterval(() => { if (pet() !== "dragon") petMsg(); }, 400);   // the old timer calls the old function, so run our own

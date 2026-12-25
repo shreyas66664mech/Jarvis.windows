@@ -173,7 +173,7 @@ window.VoiceEngine = (() => {
         if (p > 0.5) { lastVoice = now; voiced += 80; if (recWake && now - recStart > 250) voicedAfterWake += 80; }
         const dur = now - recStart, silentFor = now - lastVoice;
         // after "Hey JARVIS" alone, wait up to 1.8 s for the command before answering "Yes?"
-        const quiet = recWake && voicedAfterWake < 400 ? 1800 : 850;
+        const quiet = recWake && voicedAfterWake < 400 ? 1800 : 700;   // FINAL_PATCH: answer sooner (was 850 ms)
         if ((voiced > 0 && silentFor > quiet && dur > 900) || dur > 10000 || (!voiced && dur > (onceResolve ? 6000 : 2500))) finish();
         continue;
       }

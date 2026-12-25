@@ -73,7 +73,7 @@ async function transcribe(audio) {
     generationConfig: {temperature: 0, thinkingConfig: {thinkingLevel: "minimal"}}};
   let err = "I couldn't hear that clearly.";
   for (const m of GMODELS) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);   // FINAL_PATCH: was 15 s
     try {
       let r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent",
         {method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": gkey}, body: JSON.stringify(body), signal: ctl.signal});

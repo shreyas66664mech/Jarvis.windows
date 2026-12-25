@@ -400,7 +400,7 @@ async function briefingText() {
 /* ================= THE BRAIN (Gemini) ================= */
 const live = /weather|news|today|tonight|tomorrow|latest|score|price|rate|stock|match|temperature|ಹವಾಮಾನ|ಸುದ್ದಿ/i;
 const GMODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"];
-async function gemini(prompt, {search = false, json = true, models = GMODELS, think = "minimal", temp = 0.6, system = "", timeout = 20000} = {}) {
+async function gemini(prompt, {search = false, json = true, models = GMODELS, think = "minimal", temp = 0.6, system = "", timeout = 12000} = {}) {
   if (!gkey) throw {message: "Add your Gemini API key in SETTINGS first."};
   let lastErr = "Gemini is busy. Please try again.";
   for (const m of models) {
@@ -417,7 +417,7 @@ async function gemini(prompt, {search = false, json = true, models = GMODELS, th
         j = await r.json();
       } catch (e) {
         clearTimeout(timer);
-        lastErr = ctl.signal.aborted ? "Gemini took too long. Please try again." : "No internet connection.";
+        lastErr = ctl.signal.aborted ? "The network is slow. Please say it again." : "No internet connection.";
         if (ctl.signal.aborted) break;               // stuck model: try the next one
         throw {message: lastErr};
       }

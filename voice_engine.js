@@ -182,7 +182,7 @@ window.VoiceEngine = (() => {
         bSm.push(stats.level); if (bSm.length > 3) bSm.shift();
         const v = bSm.reduce((a, b) => a + b, 0) / bSm.length;
         if (bHist.length >= 12) {
-          const ref = pct(bHist.slice(-50), 0.9);
+          const ref = pct(bHist.slice(-150), 0.9);
           if (v > ref * 1.3 && v > 0.004 && p > 0.5) bRun++; else { bRun = 0; bHist.push(v); }
         } else bHist.push(v);
         if (bHist.length > 300) bHist = bHist.slice(-150);
@@ -190,7 +190,7 @@ window.VoiceEngine = (() => {
           bRun = 0; bSm = []; lastWake = now; stats.barges++;
           cb.onBarge(); startRecord(false, 0.9); continue;
         }
-      } else { bSm = []; bRun = 0; }
+      } else { bSm = []; bRun = 0; bHist = []; }   // forget the last answer's loudness
       // listening: wake word, or plain speech while JARVIS waits for a follow-up
       const i16 = new Float32Array(1280); for (let k = 0; k < 1280; k++) i16[k] = Math.max(-32768, Math.min(32767, blk[k] * 32768));
       const score = await wakeScore(i16);

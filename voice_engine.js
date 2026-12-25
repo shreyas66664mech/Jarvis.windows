@@ -11,7 +11,10 @@ window.VoiceEngine = (() => {
   let ort = null, S = {}, ready = false, spkReady = null, stream = null, ctx = null, proc = null, srcNode = null;
   let cb = {};                       // onWake, onUtterance, onLevel, follow() -> bool
   let paused = false, running = false;
-  const stats = {stage: "idle", file: "", mb: 0, level: 0, vad: 0, wake: 0, wakePeak: 0, wakes: 0, utter: 0, err: ""};   // VOICE_CHECK_PATCH
+  // BARGE_IN: JARVIS learns how loud its own voice is in the mic; a louder voice for ~0.25 s stops it
+  let bHist = [], bSm = [], bRun = 0;
+  const pct = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))]; };
+  const stats = {stage: "idle", file: "", mb: 0, level: 0, vad: 0, wake: 0, wakePeak: 0, wakes: 0, barges: 0, utter: 0, err: ""};   // VOICE_CHECK_PATCH
 
   /* ---------------- loading ---------------- */
   function loadScript(src) {
@@ -174,6 +177,20 @@ window.VoiceEngine = (() => {
         if ((voiced > 0 && silentFor > quiet && dur > 900) || dur > 10000 || (!voiced && dur > (onceResolve ? 6000 : 2500))) finish();
         continue;
       }
+      // BARGE_IN: while JARVIS is talking, you start talking -> JARVIS stops and listens
+      if (cb.speaking && cb.speaking() && cb.onBarge) {
+        bSm.push(stats.level); if (bSm.length > 3) bSm.shift();
+        const v = bSm.reduce((a, b) => a + b, 0) / bSm.length;
+        if (bHist.length >= 12) {
+          const ref = pct(bHist.slice(-50), 0.9);
+          if (v > ref * 1.3 && v > 0.004 && p > 0.5) bRun++; else { bRun = 0; bHist.push(v); }
+        } else bHist.push(v);
+        if (bHist.length > 300) bHist = bHist.slice(-150);
+        if (bRun >= 3 && now - lastWake > 1500) {
+          bRun = 0; bSm = []; lastWake = now; stats.barges++;
+          cb.onBarge(); startRecord(false, 0.9); continue;
+        }
+      } else { bSm = []; bRun = 0; }
       // listening: wake word, or plain speech while JARVIS waits for a follow-up
       const i16 = new Float32Array(1280); for (let k = 0; k < 1280; k++) i16[k] = Math.max(-32768, Math.min(32767, blk[k] * 32768));
       const score = await wakeScore(i16);

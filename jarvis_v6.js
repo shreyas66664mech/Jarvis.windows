@@ -153,6 +153,10 @@ const ENGINE_CB = {
     if (speakingNow) { if (lessonRun.on) stopLesson(); else stopSpeaking(); }
     sleep(false); status("LISTENING..."); $("heard").textContent = "…";
   },
+  onBarge() {                                           // BARGE_IN: you spoke while I was talking
+    if (lessonRun.on) stopLesson(); else stopSpeaking();
+    sleep(false); status("LISTENING..."); $("heard").textContent = "…"; followUntil = Date.now() + 10000;
+  },
   onLevel(p) { const d = $("v6dot"); if (d) d.style.transform = "scale(" + (1 + Math.min(p, 1) * 0.9).toFixed(2) + ")"; },
   follow: () => !V6.enrolling && !speakingNow && !busy && (Date.now() < followUntil || alarm.on || !!(pendingSend && Date.now() < pendingSend.until)),
   speaking: () => speakingNow

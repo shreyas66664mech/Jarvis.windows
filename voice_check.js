@@ -74,7 +74,7 @@
     el("vcVad").style.width = Math.round((st.vad || 0) * 100) + "%";
     el("vcWake").style.width = Math.round((st.wake || 0) * 100) + "%";
     const pk = el("vcWakeP"); pk.style.display = st.wakePeak > 0.02 ? "" : "none"; pk.style.left = Math.min(99, Math.round((st.wakePeak || 0) * 100)) + "%";
-    set("vcCnt", `wake words ${st.wakes || 0} · sentences ${st.utter || 0}`);
+    set("vcCnt", `wake words ${st.wakes || 0} · interrupts ${st.barges || 0} · sentences ${st.utter || 0}`);
 
     if (!V6.owner) set("vcOwn", "Not learned (everyone is obeyed)", "warn");
     else if (V6.guest) set("vcOwn", "Guest mode on (everyone is obeyed)", "ok");

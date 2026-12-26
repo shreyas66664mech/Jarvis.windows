@@ -3,6 +3,7 @@
 (() => {
   const V = { android: "3.7", pc: "5.0", web: "final1" };
   const APK = "https://shreyas66664mech.github.io/jarvis/JARVIS.apk";
+  const APKF = "https://shreyas66664mech.github.io/jarvis/JARVIS_Full.apk";
   const PC = "https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS_PC_v5.0.zip";
   const RELEASES = "https://github.com/shreyas66664mech/Jarvis.windows/releases/latest";
   const inApp = !!window.AJ;
@@ -49,7 +50,7 @@
       <div class="sub">Version: PC ${V.pc} · Android ${V.android} · Web ${V.web} — free</div>
       <div class="opt ${isAndroid ? "best" : ""}"><span class="ic">📱</span>
         <div class="tx"><b>Android app</b> <small>v${V.android} · 0.3 MB · contacts, calls, WhatsApp</small></div>
-        <a class="btn" href="${APK}" download>Download APK</a></div>
+        <a class="btn" href="${APK}" download>Download APK</a> <a class="btn" href="${APKF}" download>Download Full Access APK</a></div>
       ${isAndroid ? `<div class="steps">After download: tap the file → allow "Install unknown apps" if asked → Install → Open.</div>` : ""}
       <div class="opt ${!isAndroid && !isIOS ? "best" : ""}"><span class="ic">💻</span>
         <div class="tx"><b>Windows PC (full control)</b> <small>v${V.pc} · Windows 10/11 · about 0.8 GB zip</small></div>

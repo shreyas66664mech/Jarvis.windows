@@ -16,6 +16,21 @@ All versions: [Releases page](https://github.com/shreyas66664mech/Jarvis.windows
 
 ---
 
+## Android: how to download JARVIS 3.8
+
+![JARVIS 3.8 download page](docs/android_3.8_download.png)
+
+1. Open the **[v3.8 release page](https://github.com/shreyas66664mech/Jarvis.windows/releases/tag/v3.8)**, or the phone site https://shreyas66664mech.github.io/jarvis/ and tap **⬇ GET JARVIS**.
+2. Tap **JARVIS.apk** (the main app) or **JARVIS_Full.apk** (the same app with its own name, so both can be installed). Allow the download if your phone asks.
+3. Open the file and tap **Install**. If your phone says "install unknown apps", allow it for your browser once.
+4. Open **Ask JARVIS**. First, read the 5 sentences out loud so JARVIS learns your voice.
+5. Type your **name** and paste your **Gemini API key** (get a free key at aistudio.google.com/apikey). The key stays hidden as you type and stays only on your phone.
+6. JARVIS starts. Say "guest mode on" to let others talk to it, and "guest mode off" to go back to only you.
+
+Android does not let any app switch on screen control or auto send by itself. Turn those on once in **Settings**.
+
+---
+
 ## Before you start: get your free Gemini key (2 minutes, one time)
 JARVIS's brain is Google Gemini. Every user needs their **own free key**.
 1. Open **https://aistudio.google.com/apikey** and sign in with your Google account.

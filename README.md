@@ -9,14 +9,14 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 | Get it | Version | Size | Link |
 |---|---|---|---|
 | 💻 **Windows PC** (controls the whole computer) | **5.0** | 875 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v5.0/JARVIS_PC_v5.0.zip) |
-| 📱 **Android app** | **3.10** | 0.4 MB | [**⬇ Download APK**](https://shreyas66664mech.github.io/jarvis/JARVIS.apk) |
+| 📱 **Android app** | **3.11** | 0.4 MB | [**⬇ Download APK**](https://shreyas66664mech.github.io/jarvis/JARVIS.apk) |
 | 🌐 **Website** (no install, any phone or PC) | final | — | [Phone site](https://shreyas66664mech.github.io/jarvis/) · [Windows site](https://shreyas66664mech.github.io/Jarvis.windows/) |
 
 All versions: [Releases page](https://github.com/shreyas66664mech/Jarvis.windows/releases)
 
 ---
 
-## Android: how to download JARVIS 3.10
+## Android: how to download JARVIS 3.11
 
 ![JARVIS 3.8 download page](docs/android_3.8_download.png)
 

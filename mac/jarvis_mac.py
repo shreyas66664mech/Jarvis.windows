@@ -407,7 +407,7 @@ def do_clipboard(_):
 class Bar:
     """hands what the page says to the see-through window (jarvis_bar.js). It draws only; clicks go through it."""
     def __init__(self):
-        self.lock, self.steps, self.n, self.open, self.hide, self.proc = threading.Lock(), [], 0, False, False, None
+        self.lock, self.steps, self.n, self.open, self.hide, self.proc, self.born = threading.Lock(), [], 0, False, False, None, 0
 
     def write(self):
         DATA.mkdir(parents=True, exist_ok=True)
@@ -445,11 +445,14 @@ class Bar:
             self.n += 1
             self.steps = (self.steps + [{"n": self.n, "d": o}])[-40:]
             self.write()
+            if self.open and self.proc is not None and self.proc.poll() is not None and time.time() - self.born < 20:
+                return False                                    # the window stopped at once: the page shows the bar itself (see bar.log)
             if self.open and (self.proc is None or self.proc.poll() is not None):
+                self.born = time.time()
                 here = Path(__file__).resolve().parent
                 try:
                     self.proc = subprocess.Popen(["osascript", "-l", "JavaScript", str(here / "jarvis_bar.js"), str(here), str(DATA / "bar.json")],
-                                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(DATA / "bar.log", "wb"))
                 except OSError:
                     return False
             return True

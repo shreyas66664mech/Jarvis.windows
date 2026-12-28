@@ -19,10 +19,13 @@ jobs:
           mkdir -p /tmp/z && unzip -q mac/JARVIS_for_Mac.zip -d /tmp/z && test -x "/tmp/z/JARVIS for Mac/Start JARVIS for Mac.command"
           cmp mac/jarvis_mac.py "/tmp/z/JARVIS for Mac/jarvis_mac.py"
           /usr/bin/python3 tests/mac_helper_test.py
-      - name: The helper on this real Mac
+      - name: The bar on this real Mac
         if: always()
         env:
           BAR_PICTURES: /tmp/bar
+        run: /usr/bin/python3 tests/mac_bar_test.py
+      - name: The helper on this real Mac
+        if: always()
         run: /usr/bin/python3 tests/mac_real_test.py
       - name: The page in Apple's browser engine and in Chrome
         if: always()

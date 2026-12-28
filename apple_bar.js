@@ -20,7 +20,7 @@
     if (petPic) return Promise.resolve(petPic);
     const p = localStorage.getItem("jarvis.pet") || "boy"; if (p !== "boy" && p !== "girl") return Promise.resolve("");
     return new Promise(res => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.height = 170; c.width = Math.round(170 * i.width / i.height); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-      try { petPic = c.toDataURL("image/webp", .85); if (petPic.length > 60000) petPic = ""; } catch { petPic = ""; } res(petPic); }; i.onerror = () => res(""); i.src = "pets/" + p + "_happy.webp"; });
+      try { petPic = c.toDataURL("image/webp", .85); for (let n = c.width; petPic.length > 60000 && n > 40;) { n = Math.round(n * .7); const m = document.createElement("canvas"); m.width = n; m.height = Math.round(n * c.height / c.width); m.getContext("2d").drawImage(c, 0, 0, m.width, m.height); petPic = m.toDataURL("image/webp", .85); } if (petPic.length > 60000) petPic = ""; } catch { petPic = ""; } res(petPic); }; i.onerror = () => res(""); i.src = "pets/" + p + "_happy.webp"; });
   }
   addEventListener("storage", e => { if (e.key === "jarvis.pet") petPic = ""; }); robot();
 

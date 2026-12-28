@@ -36,7 +36,7 @@ function show(argv, step) {
       if (o.open && !shown) { win.orderFrontRegardless; shown = true; }
       off = o.open ? 0 : Date.now() + 3000;
       win.setAlphaValue(o.hide ? 0 : 1);
-      web.evaluateJavaScriptCompletionHandler($("(" + JSON.stringify(o.steps || []) + ").filter(s=>s.n>(window.N||0)).forEach(s=>{window.N=s.n;V.set(s.d)})"), $());
+      web.evaluateJavaScriptCompletionHandler($("(" + JSON.stringify(o.steps || []) + ").filter(s=>s.n>(window.N||0)).forEach(s=>{window.N=s.n;V.set(s.d)})"), function (r, e) {});
     }
     if (seen === s) step("drawn");
     if (shown && off && Date.now() > off) { win.orderOut($()); shown = false; off = 0; }

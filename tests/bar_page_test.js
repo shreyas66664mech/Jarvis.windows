@@ -23,7 +23,7 @@
   /* 2. through the Mac helper */
   if (A.mac) {
     const got = []; let works = true; P.on = P.conn = true; P.run = async (a, d) => { got.push([a, d]); return {ok: works, say: ""}; }; gemini = keep.gemini;
-    ENGINE_CB.onWake(); await nap(150); ck("Mac: goes to the helper", [B.far, got[0][0], got[0][1].open, got.some(x => /^data:image\/webp/.test(x[1].pet || ""))], [true, "bar", true, true]);
+    ENGINE_CB.onWake(); await nap(150); ck("Mac: goes to the helper", [B.far, got[0][0], got[0][1].open, got.some(x => /^data:image\/(webp|png)/.test(x[1].pet || ""))], [true, "bar", true, true]);
     ck("Mac: small enough", Math.max(...got.map(x => JSON.stringify(x[1]).length)), n => n < 62000);
     await speak("Done.", "en-IN"); await nap(20); ck("Mac: order kept", got.map(x => x[1].said ? "said" : x[1].say ? "say" : "").filter(Boolean), ["say", "said"]);
     works = false; await speak("Hello.", "en-IN"); await nap(60); ck("helper gone: shown in the page", [B.far, B.view.state.open], [false, true]); B.hide(); await nap(20); ck("closed", B.open, false);

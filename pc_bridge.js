@@ -87,11 +87,12 @@ Request: `;
       PC.on = a; store.set("jarvis.pcauto", a);
       let m;
       if (!a) m = "Automation mode off. I won't control this computer.";
-      else if (await ping()) m = `Automation mode on. I'm connected to ${PC.name || "this computer"}. Tell me what to do, like open notepad or volume 30.`;
+      else if (await ping()) m = `Automation mode on. I'm connected to ${PC.name || "this computer"}. Tell me what to do, like open ${window.JARVIS_APPLE ? "Notes" : "notepad"} or volume 30.`;
+      else if (window.JARVIS_APPLE) m = JARVIS_APPLE.mac ? "Automation mode on, but " + JARVIS_APPLE.noHelper : "Apple does not allow a website to control the " + JARVIS_APPLE.kind + ". I can open apps and run your shortcuts.";
       else m = "Automation mode on, but the JARVIS bridge is not running on this computer. Start “Start Website Bridge” from the pen drive or the windows folder, and allow access if the browser asks.";
       remember("event", m); drawModes(); say(m); speak(m, "en-IN"); return;
     }
-    if (PC.on && !study && !busy && plain) { if (await tryPC(text)) return; }
+    if (PC.on && !study && !busy && plain && !(window.JARVIS_APPLE && JARVIS_APPLE.kind)) { if (await tryPC(text)) return; }
     return _h.apply(this, arguments);
   };
 
@@ -106,6 +107,7 @@ Request: `;
     if (hint) hint.insertAdjacentHTML("beforebegin", html); else el.insertAdjacentHTML("beforeend", html);
   };
   HELP.splice(4, 0, ["🖥️ AUTOMATION MODE", "“Automation mode on” (your voice only), with the JARVIS bridge running on this PC: “open notepad”, “volume 30”, “dark mode”, “organise my downloads”, “lock the computer”, “take a screenshot”, “run my hello script”, “how is my computer doing”."]);
+  PC.ping = ping; PC.run = pcDo;                                  // used by apple.js on a Mac
   window.JARVIS_PC = PC;
   drawModes();
 })();

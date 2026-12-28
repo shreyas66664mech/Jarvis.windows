@@ -1,13 +1,15 @@
 /* INSTALL_PATCH: "Get JARVIS" button — easy install for Android (APK), Windows PC (zip) and "install as app".
    Voice/typed: "download jarvis", "install jarvis", "get jarvis app" opens it. */
 (() => {
-  const V = { android: "1.11", pc: "1.11", web: "1.11" };
+  const V = { android: "1.11", pc: "1.11", web: "1.11", apple: "1.11" };
+  const MACZIP = "mac/JARVIS_for_Mac.zip";
   const APK = "https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk";
   const PC = "https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.11/JARVIS_PC_v1.11.zip";
   const RELEASES = "https://github.com/shreyas66664mech/Jarvis.windows/releases/latest";
   const inApp = !!window.AJ;
   const ua = navigator.userAgent;
-  const isAndroid = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua) && !window.JARVIS_APPLE, isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || !!(window.JARVIS_APPLE && JARVIS_APPLE.ios);
+  const isMac = !isIOS && (/Macintosh/.test(ua) || !!(window.JARVIS_APPLE && JARVIS_APPLE.mac));
   let deferred = null;
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; refresh(); });
 
@@ -46,16 +48,23 @@
     box.innerHTML = `<div class="card">
       <button class="x" aria-label="Close">×</button>
       <h3>GET J.A.R.V.I.S.</h3>
-      <div class="sub">Version: PC ${V.pc} · Android ${V.android} · Web ${V.web} — free</div>
+      <div class="sub">Version ${V.web} for Android, Windows, iPhone, iPad and Mac. Free.</div>
       <div class="opt ${isAndroid ? "best" : ""}"><span class="ic">📱</span>
         <div class="tx"><b>Android app</b> <small>v${V.android} · 130 MB · contacts, calls, WhatsApp</small></div>
         <a class="btn" href="${APK}" download>Download APK</a></div>
       ${isAndroid ? `<div class="steps">After download: tap the file → allow "Install unknown apps" if asked → Install → Open.</div>` : ""}
-      <div class="opt ${!isAndroid && !isIOS ? "best" : ""}"><span class="ic">💻</span>
+      <div class="opt ${isIOS ? "best" : ""}"><span class="ic">🍎</span>
+        <div class="tx"><b>iPhone and iPad</b> <small>v${V.apple} · no download, from Safari</small></div></div>
+      ${isIOS ? `<div class="steps">1. Open this page in <b>Safari</b>.<br>2. Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.<br>3. Open <b>JARVIS</b> from the Home Screen, tap ACTIVATE and allow the microphone.<br>4. Tap SETTINGS and add your name and your free Gemini key.</div>` : ""}
+      <div class="opt ${isMac ? "best" : ""}"><span class="ic">🖥️</span>
+        <div class="tx"><b>Mac helper</b> <small>v${V.apple} · lets JARVIS control your Mac</small></div>
+        <a class="btn" href="${MACZIP}" download>Download</a></div>
+      ${isMac ? `<div class="steps">1. Use this page in <b>Chrome</b>.<br>2. Unzip the helper and double-click <b>Start JARVIS for Mac.command</b>. If macOS blocks it: System Settings → Privacy &amp; Security → <b>Open Anyway</b>.<br>3. Say “Hey Jarvis, automation mode on”.</div>` : ""}
+      <div class="opt ${!isAndroid && !isIOS && !isMac ? "best" : ""}"><span class="ic">💻</span>
         <div class="tx"><b>Windows PC (full control)</b> <small>v${V.pc} · Windows 10/11 · about 0.8 GB zip</small></div>
         <a class="btn" href="${PC}">Download</a></div>
-      ${!isAndroid && !isIOS ? `<div class="steps">Unzip → double-click <b>START JARVIS.exe</b> → paste your free Gemini key → say "Hey Jarvis".
-        If Windows SmartScreen warns: More info → Run anyway. <a href="${RELEASES}" target="_blank" style="color:#4fe3ff">All versions</a></div>` : ""}
+      ${!isAndroid && !isIOS && !isMac ? `<div class="steps">Unzip → double-click <b>START JARVIS.exe</b> → paste your free Gemini key → say "Hey Jarvis".
+        If Windows SmartScreen warns: More info → Run anyway. <a href="${RELEASES}" target="_blank" style="color:#4fe3ff">Release page</a></div>` : ""}
       <div class="opt ${isIOS ? "best" : ""}"><span class="ic">⚡</span>
         <div class="tx"><b>Install this website as an app</b> <small>works on any phone or PC, no download</small></div>
         ${pwa}</div>
@@ -74,9 +83,9 @@
     if (typeof handle === "function") {
       const _h = handle;
       handle = async function (text) {
-        if (/^(please\s+)?(download|install|get)\s+(the\s+)?jarvis(\s+app)?(\s+(for|on)\s+(pc|computer|laptop|phone|android))?$/i.test(String(text || "").trim())) {
+        if (/^(please\s+)?(download|install|get)\s+(the\s+)?jarvis(\s+app)?(\s+(for|on)\s+(pc|computer|laptop|phone|android|iphone|ipad|mac|macbook))?$/i.test(String(text || "").trim())) {
           open();
-          try { speak("Here is how to install JARVIS. Android app version " + V.android + ", Windows version " + V.pc + ".", "en-IN"); } catch (e) {}
+          try { speak("Here is how to install JARVIS on your phone, tablet or computer.", "en-IN"); } catch (e) {}
           return;
         }
         return _h.apply(this, arguments);

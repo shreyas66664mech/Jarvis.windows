@@ -30,7 +30,7 @@
   document.body.insertAdjacentHTML("beforeend", `
 <div id="wiz" role="dialog" aria-modal="true" aria-labelledby="wh"><div id="wbox">
   <h2 id="wh">J.A.R.V.I.S. SETUP</h2>
-  <div class="wsub">Four quick steps. Do this once on each computer.</div>
+  <div class="wsub">Four quick steps. Do this once on each device.</div>
 
   <div class="wstep" id="ws1"><h3>1 · NAME &amp; GEMINI KEY <i></i></h3><div class="wb">
     <label class="lbl" for="wname">YOUR NAME</label><input id="wname" placeholder="e.g. Shreyas" autocomplete="off">
@@ -160,5 +160,5 @@
   /* a SETUP button on the start screen, and open by itself the first time */
   el("setB2").insertAdjacentHTML("afterend", ` <button class="btn" id="wopen" type="button">SETUP</button>`);
   el("wopen").addEventListener("click", open);
-  if (!store.get("jarvis.setupDone", false) && !AJ) setTimeout(open, 300);
+  if (!store.get("jarvis.setupDone", false) && !AJ) setTimeout(() => { if (!(window.JARVIS_APPLE && JARVIS_APPLE.browserOnly)) open(); }, 300);   // iPhone: first the Home Screen, then the setup
 })();

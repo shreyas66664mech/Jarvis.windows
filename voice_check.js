@@ -43,8 +43,8 @@
     if (!el("vchk").classList.contains("open")) return;
     const st = (window.VoiceEngine && VoiceEngine.stats) || {};
     const tips = [];
-    const chromeLike = /Chrome|Edg\//.test(navigator.userAgent);
-    set("vcBr", (chromeLike ? "Chrome/Edge ✓" : "Not Chrome/Edge") + (window.isSecureContext ? "" : " · NOT secure (needs https)"), chromeLike && window.isSecureContext ? "ok" : "bad");
+    const chromeLike = /Chrome|Edg\//.test(navigator.userAgent) || !!window.JARVIS_APPLE;   // Safari is fine on Apple devices
+    set("vcBr", (chromeLike ? (window.JARVIS_APPLE ? "Browser ✓" : "Chrome/Edge ✓") : "Not Chrome/Edge") + (window.isSecureContext ? "" : " · NOT secure (needs https)"), chromeLike && window.isSecureContext ? "ok" : "bad");
     if (!chromeLike) tips.push("Open JARVIS in Google Chrome or Microsoft Edge.");
 
     const perm = C.micPerm;

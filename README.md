@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. — your personal AI voice assistant
 
-**Free · English + ಕನ್ನಡ · Windows PC, Android phone and any web browser**
+**Free · English + ಕನ್ನಡ · Windows PC, Android, iPhone, iPad, Mac and web browser**
 
 Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*, *"copy this file to Documents"*, *"teach me physics"*.
 
@@ -10,6 +10,8 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 |---|---|---|---|
 | 💻 **Windows PC** (controls the whole computer) | **1.11** | 875 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.11/JARVIS_PC_v1.11.zip) |
 | 📱 **Android app** | **1.11** | 130 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) |
+| 🍎 **iPhone and iPad** | **1.11** | — | [Open in Safari](https://shreyas66664mech.github.io/Jarvis.windows/), then *Add to Home Screen* |
+| 🖥️ **Mac and MacBook** | **1.11** | small | [**⬇ Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) + the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in Chrome |
 | 🌐 **Website** (no install, for a computer) | **1.11** | — | [Open the website](https://shreyas66664mech.github.io/Jarvis.windows/) |
 
 ---
@@ -72,8 +74,60 @@ The Android app has its own page: [JARVIS.siri](https://github.com/shreyas66664m
 
 All steps and settings are on the [JARVIS.siri page](https://github.com/shreyas66664mech/JARVIS.siri#how-to-install-jarvis-on-your-phone).
 
-## 🍎 iPhone / iPad
-There is no JARVIS app for iPhone or iPad. You can try the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in **Safari**, but it is made for computers.
+## 🍎 Install on an iPhone or iPad
+Apple does not allow free apps outside its App Store, so JARVIS comes as a **Home Screen app**. Nothing to download.
+1. Open the [JARVIS website](https://shreyas66664mech.github.io/Jarvis.windows/) in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open **JARVIS** from the Home Screen, tap **ACTIVATE** and allow the microphone.
+4. Add your name and your free Gemini key. Do this in the Home Screen app, not in Safari: they keep separate settings.
+5. Say **"Hey Jarvis, what can you do?"**
+
+**It asks yes or no before it sends.** "Tell Mom on WhatsApp I am late": JARVIS reads the message to you and waits. Say **yes**, **no**, or **"yes, but say ten minutes"**. Guests cannot say yes.
+
+| It can | It cannot (Apple's rules) |
+|---|---|
+| Talk, answer, study mode, notes, briefing, English and Kannada | Listen while JARVIS is closed or the screen is locked |
+| Prepare WhatsApp, SMS, email, calls and FaceTime after your yes | Press send inside WhatsApp or Mail: you tap it |
+| Look with the camera: "what is in front of me?", "read this paper" | See the screen of other apps |
+| Think deeply and write code, with the full answer on a card | Press buttons inside other apps |
+| Remember places: "remember where I parked", "take me there" | Speak to people on a call for you |
+| Do several things from one sentence, open well-known apps, run your shortcuts | Ring reminders when JARVIS is closed |
+
+<details><summary><b>Optional: text messages without the extra tap</b></summary>
+
+In Apple's **Shortcuts** app make a new shortcut with the name `JARVIS Send`:
+1. Add **Get Dictionary from Input**.
+2. Add **Get Dictionary Value**: get *Value* for `text`. Add it once more for `to`, both from the dictionary of step 1.
+3. Add **Send Message**: the message is the `text` value, the recipient is the `to` value. Turn off **Show When Run**.
+
+Then tell JARVIS: "send messages with my shortcut". It still asks you yes or no every time.
+</details>
+
+<details><summary><b>Optional: start with Siri</b></summary>
+
+Make a shortcut with the name `Ask Jarvis`: **Dictate Text** → **URL Encode** → **Open URLs** with `https://shreyas66664mech.github.io/Jarvis.windows/#ask=` followed by the encoded text. Then say "Hey Siri, Ask Jarvis". It opens in Safari, so add your key there too.
+</details>
+
+## 🍎 Install on a Mac or MacBook
+1. Open the [JARVIS website](https://shreyas66664mech.github.io/Jarvis.windows/) in **Chrome**. Talking also works in Safari, but Safari blocks control of the Mac.
+2. To let JARVIS control the Mac, download the [**Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) and unzip it.
+3. Double-click **`Start JARVIS for Mac.command`**.
+   - If macOS says it cannot check the file: **System Settings** → **Privacy & Security** → **Open Anyway**, then start it again.
+   - If it asks for Apple's *Command Line Tools*: press **Install**, wait, then start it again.
+4. In Chrome, tap **ACTIVATE** and say **"Hey Jarvis, automation mode on"**. The first time, press **Allow**.
+5. Try some of these:
+
+| Ask for | Say for example |
+|---|---|
+| Apps, sound, look | "open Notes", "close Safari", "volume 30", "dark mode" |
+| Messages and email | "text Mom I reached", "email a@example.com that I accept". JARVIS asks **yes or no**, and after your yes it sends by itself |
+| The screen and the camera | "what is on my screen?", "what am I holding?" |
+| Files, notes, reminders | "open my physics file", "write in Apple Notes that rent is due", "remind me at 6". Reminders go into Apple Reminders |
+| The Mac | "tidy my downloads", "take a screenshot", "lock the Mac", "shut down the Mac" |
+
+macOS may ask once for more permissions, such as *System Events* or *Screen Recording*. The helper listens only on your own Mac, obeys only the JARVIS website, and never deletes files.
+
+**What is tested:** the page in Safari's engine at iPhone, iPad and Mac sizes, and the Mac helper on a real Mac at GitHub: apps, settings, volume, dark mode, files, screenshots and the screen. **Not yet tested:** a real iPhone or iPad in the hand, and real sending with Messages, Mail and WhatsApp, Apple Notes and Reminders on a Mac. Please report anything that does not work.
 
 ## 🌐 Use it in a browser (no install)
 On a computer, open the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in **Chrome or Edge** → tap **ACTIVATE** → allow the microphone → add your Gemini key in **SETTINGS**.
@@ -118,7 +172,8 @@ Modes (guest, study, hand, eye care…) are changed **only by the owner's voice*
 
 ## For developers
 - `windows/`: source of the PC version, 1.11.
-- Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`.
+- Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`, `apple.js` and `apple_plus.js` (iPhone, iPad, Mac).
+- `mac/`: source of the Mac helper. `tests/`: its tests, which also run on a Mac at GitHub.
 - PC automation from the website: run `windows/Start Website Bridge.bat` (listens only on this computer, 127.0.0.1:8770), then say *"automation mode on"*.
 
 Made by **[shreyas66664mech](https://github.com/shreyas66664mech)**.

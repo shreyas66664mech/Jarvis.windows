@@ -427,6 +427,8 @@ class Bar:
                 o[k] = max(0, min(top, d[k]))
         if "line" in d:
             o["line"] = text(d["line"], 200)
+        if re.fullmatch(r"[\w ]{2,20}", str(d.get("name") or "")):
+            o["name"] = d["name"]                               # what the owner calls JARVIS
         if re.fullmatch(r"data:image/(webp|png);base64,[A-Za-z0-9+/=]{1,60000}", str(d.get("pet") or "")):
             o["pet"] = d["pet"]
         c = d.get("card")
@@ -534,6 +536,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._ok() or "application/json" not in self.headers.get("Content-Type", ""):
+            try:
+                self.rfile.read(max(0, min(int(self.headers.get("Content-Length", 0)), 90000)))     # thrown away, so the line closes cleanly
+            except (ValueError, OSError):
+                pass
             return self._send(403, {"ok": False, "say": "Not allowed."})
         if self.path != "/do":
             return self._send(404, {"ok": False})

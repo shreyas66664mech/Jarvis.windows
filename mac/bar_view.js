@@ -6,7 +6,7 @@ function JarvisBar(canvas, opt) {
   const g = canvas.getContext("2d"), CY = [34, 211, 238], CY2 = [125, 236, 250], GREY = [120, 150, 162], FONT = "-apple-system,'Segoe UI',system-ui,sans-serif", MONO = "ui-monospace,Menlo,Consolas,monospace";
   const now = () => performance.now() / 1000, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
   const S = {open: false, mode: 0, line: "", mine: false, card: null};
-  let W = 0, H = 0, full = 0, u = 1, BH = 44, top = opt.top || 8, t0 = -99, portal = false, shut = -99, active = 0, lineEnd = 0, cardEnd = 0, sayAt = 0, sayMs = 1, ck = 0, wide = 1, last = now(), shown = null, rows = [], ch = 0, born = 0, pet = null, petSrc = "", raf = 0, tick = 0;
+  let name = "JARVIS", W = 0, H = 0, full = 0, u = 1, BH = 44, top = opt.top || 8, t0 = -99, portal = false, shut = -99, active = 0, lineEnd = 0, cardEnd = 0, sayAt = 0, sayMs = 1, ck = 0, wide = 1, last = now(), shown = null, rows = [], ch = 0, born = 0, pet = null, petSrc = "", raf = 0, tick = 0;
 
   function size() {
     const d = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0);
@@ -28,7 +28,7 @@ function JarvisBar(canvas, opt) {
   }
   /** where every line of the card goes; its height follows the text */
   function plan(c) {
-    rows = []; const x = full * .385, room = full - x - 16; let y = BH + 26 * u;
+    rows = []; const x = 20 * u, room = full - x - 16; let y = BH + 26 * u;
     const add = (list, font, color, lh, dx, step, dot) => list.forEach((t, i) => { rows.push({t, font, color, x: x + dx, y, step, dot: dot && !i}); y += lh; });
     const f1 = `700 ${11.5 * u}px ${FONT}`, f2 = `700 ${15 * u}px ${FONT}`, f3 = `400 ${12.5 * u}px ${FONT}`;
     add(wrap(c.kind.toUpperCase() + ":", f1, room, 1), f1, [240, 247, 250], 18 * u, 0, -1); add(wrap(c.title.toUpperCase(), f2, room, 2), f2, CY, 19 * u, 0, -1); y += 6 * u;
@@ -39,7 +39,7 @@ function JarvisBar(canvas, opt) {
       if (s[1]) add(wrap(s[1], f3, room - 12, s[0] ? 3 : 5), f3, [222, 230, 235], 17 * u, 12, i, !s[0]);
       y += 6 * u;
     });
-    ch = Math.max(y + 14 * u, BH + 205 * u);
+    ch = Math.max(y + 20 * u, BH + 90 * u);
   }
 
   function lines(cx, cy, t, a) {
@@ -50,32 +50,10 @@ function JarvisBar(canvas, opt) {
       for (const [w, c, k] of [[8, CY, .12], [4.5, CY, .25], [2, CY2, 1]]) { g.lineWidth = w * u; g.strokeStyle = col(c, a * k); line(x, cy - h, x, cy + h); }
     }
   }
-  function ring(x, y, r, c, a, solid) {
-    const s = g.createRadialGradient(x, y, r * .6, x, y, r * 2.3); s.addColorStop(0, col(c, a * .45)); s.addColorStop(1, col(c, 0)); g.fillStyle = s; g.beginPath(); g.arc(x, y, r * 2.3, 0, 7); g.fill();
-    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.lineWidth = 1.3 * u; if (solid) { g.fillStyle = col(c, a); g.fill(); } else { g.strokeStyle = col(c, a); g.stroke(); }
-  }
-  function sq(x, y, r, c, a) { g.lineWidth = 4 * u; g.strokeStyle = col(c, a * .18); box(x - r, y - r, 2 * r, 2 * r, u); g.stroke(); g.lineWidth = 1.2 * u; g.strokeStyle = col(c, a); g.stroke(); }
   const bz = (p, z) => { const v = 1 - z; return [0, 1].map(i => v * v * v * p[0][i] + 3 * v * v * z * p[1][i] + 3 * v * z * z * p[2][i] + z * z * z * p[3][i]); };
-  function art(x, y, w, t, n, at, f) {
-    const talk = S.mode === 3, cx = x + w / 2, cy = y + 30 * u;
-    ring(cx, cy, (9 + (talk ? 1.4 * Math.sin(t * 9) : .5 * Math.sin(t * 2))) * u, CY, f, true); g.lineWidth = u; g.strokeStyle = col(CY, .8 * f); g.beginPath(); g.arc(cx, cy, 13.5 * u, 0, 7); g.stroke();
-    const amp = talk ? .55 + .45 * Math.sin(t * 7) * Math.sin(t * 2.3) : .12; g.beginPath();
-    for (let i = 0; i <= 110; i++) { const q = i / 110, e = Math.exp(-(((q - .32) / .12) ** 2)) + .75 * Math.exp(-(((q - .72) / .1) ** 2)); g.lineTo(x + 8 + q * (w - 14), y + 66 * u + e * 12 * u * amp * Math.sin(q * 120 + t * 14)); }
-    g.lineWidth = 3 * u; g.strokeStyle = col(CY, .25 * f); g.stroke(); g.lineWidth = u; g.strokeStyle = col(CY, .95 * f); g.stroke();
-    n = Math.max(1, Math.min(5, n)); const a0 = y + 100 * u, a1 = y + 186 * u, mid = (a0 + a1) / 2, xa = x + 17 * u, xb = x + w * .45, xc = x + w * .7, xd = x + w * .9;
-    sq(xa, mid, 7 * u, CY, f);
-    for (let i = 0; i < n; i++) {
-      const yy = n === 1 ? mid : a0 + 6 * u + (a1 - a0 - 12 * u) * i / (n - 1), on = i <= at, me = i === at, A = xa + 8 * u, B = xb - 7 * u, C = xb + 7 * u, D = xc - 7 * u;
-      const p1 = [[A, mid], [(A + B) / 2, mid], [(A + B) / 2, yy], [B, yy]], p2 = [[C, yy], [(C + D) / 2, yy], [(C + D) / 2, mid], [D, mid]];
-      g.lineWidth = 1.1 * u; g.strokeStyle = col(on ? CY : GREY, (on ? .9 : .65) * f);
-      for (const p of [p1, p2]) { g.beginPath(); g.moveTo(...p[0]); g.bezierCurveTo(...p[1], ...p[2], ...p[3]); g.stroke(); }
-      ring(xb, yy, 6 * u, me ? CY2 : on ? CY : GREY, me ? f : .6 * f, me);
-      if (me) { const z = (t * .9) % 1, q = z < .5 ? bz(p1, z * 2) : bz(p2, z * 2 - 1); ring(q[0], q[1], 2 * u, [255, 255, 255], f, true); }
-    }
-    const fin = at >= n - 1; ring(xc, mid, 6 * u, fin ? CY : GREY, .8 * f, false); g.lineWidth = 1.2 * u; g.strokeStyle = col(fin ? CY : GREY, f); line(xc + 7 * u, mid, xd - 7 * u, mid); sq(xd, mid, 6 * u, fin ? CY : GREY, f);
-  }
   function inside(x0, t, f) {
-    g.textAlign = "left"; g.textBaseline = "alphabetic"; g.font = `400 ${9.5 * u}px ${MONO}`; const h = "JARVIS // VISUAL EXPLAINER", on = full < 420 ? "ONLINE" : "SYS.ONLINE", cy = top + BH / 2;
+    g.textAlign = "left"; g.textBaseline = "alphabetic"; g.font = `400 ${9.5 * u}px ${MONO}`; let h = name.toUpperCase() + " // VISUAL EXPLAINER"; const on = full < 420 ? "ONLINE" : "SYS.ONLINE", cy = top + BH / 2;
+    const free = full - 2 * (30 * u + g.measureText(on).width); if (g.measureText(h).width > free) h = name.toUpperCase(); h = cut(h, free);
     g.fillStyle = col(GREY, f); g.fillText(h, x0 + (full - g.measureText(h).width) / 2 - 4, cy + 3.5 * u);
     const ox = x0 + full - 16 - g.measureText(on).width; g.fillStyle = col(CY, f); g.fillText(on, ox, cy + 3.5 * u); g.beginPath(); g.arc(ox - 8 * u, cy, 3 * u, 0, 7); g.fill();
     const n = shown.steps.length, at = S.mode === 3 ? Math.max(0, Math.min(n - 1, Math.floor((t - sayAt) * n / Math.max(1, sayMs)))) : n - 1;
@@ -85,8 +63,7 @@ function JarvisBar(canvas, opt) {
       let x = x0 + r.x; if (r.head && r.t.startsWith(r.head)) { g.fillStyle = col(CY, a); g.fillText(r.head, x, top + r.y); x += g.measureText(r.head).width; g.fillStyle = col(r.color, a); g.fillText(r.t.slice(r.head.length), x, top + r.y); }
       else { g.fillStyle = col(r.color, a); g.fillText(r.t, x, top + r.y); }
     }
-    g.font = `400 ${8.5 * u}px ${MONO}`; g.fillStyle = col([112, 128, 138], f); g.fillText(`JARVIS v1.12 // ${n > 1 ? `STEP ${at + 1} OF ${n} // ` : ""}${S.mode === 3 ? "SPEAKING" : "READY"}`, x0 + full * .385, top + ch - 11 * u);
-    art(x0 + 6, top + BH + 2, full * .36, t, n, at, f);
+    g.font = `400 ${8.5 * u}px ${MONO}`; g.fillStyle = col([112, 128, 138], f); g.fillText(`${name.toUpperCase()} v1.12 // ${n > 1 ? `STEP ${at + 1} OF ${n} // ` : ""}${S.mode === 3 ? "SPEAKING" : "READY"}`, x0 + 20 * u, top + ch - 11 * u);
   }
 
   /* ---------- the circle of light and the flying lines ---------- */
@@ -152,6 +129,7 @@ function JarvisBar(canvas, opt) {
   function set(n) {
     const t = now();
     if (n.pet && n.pet !== petSrc) { petSrc = n.pet; const i = new Image(); i.onload = () => { pet = i; kick(); }; i.src = n.pet; }
+    if (n.name) name = String(n.name).slice(0, 20);
     if (n.mode !== undefined) { if (n.mode && n.mode !== S.mode) active = t; S.mode = n.mode; }
     if (n.line !== undefined) { S.line = n.line; S.mine = !!n.mine; lineEnd = t + (n.keep || 60); active = t; }
     if (n.say) { S.card = null; sayAt = t; sayMs = n.secs || 3; }

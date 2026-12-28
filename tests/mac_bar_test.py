@@ -25,8 +25,10 @@ def picture(name):
     new = [p for p, q in zip(now, FIRST) if max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])) > 24]
     return len(new), sum(p[0] > 200 and p[1] > 180 and p[2] < 140 for p in new)
 def log_picture(name):
-    M.run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "45", "-Z", "560", str(OUT / (name + ".png")), "--out", str(OUT / "s.jpg")); t = base64.b64encode((OUT / "s.jpg").read_bytes()).decode()
+    M.run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "35", "-Z", "480", str(OUT / (name + ".png")), "--out", str(OUT / "s.jpg")); t = base64.b64encode((OUT / "s.jpg").read_bytes()).decode()
     for k in range(0, len(t), 900): print("PIC", name, k // 900, t[k:k + 900])
+# a bright page behind it, because this test Mac has a black desktop
+back = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", 'ObjC.import("Cocoa"); const app = $.NSApplication.sharedApplication; app.setActivationPolicy(1); const w = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSScreen.screens.objectAtIndex(0).frame, 0, 2, false); w.setBackgroundColor($.NSColor.colorWithSRGBRedGreenBlueAlpha(.85, .8, .7, 1)); w.orderFrontRegardless; $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(40));']); time.sleep(3)
 run_off = picture("0_before"); M.do("bar", {"open": True, "mode": 1}); time.sleep(.2); alive = M.BAR.proc.poll() is None
 for i in range(6): time.sleep(.35); picture(f"1_open_{i}")
 time.sleep(2.5); run_bar = picture("2_bar")
@@ -55,5 +57,6 @@ if bad:
         "hide": WIN + "w.setAlphaValue(0); w.orderOut($()); 'ok'", "hide null": WIN + "w.orderOut(null); 'ok'"}.items():
         try: r = subprocess.run(["osascript", "-l", "JavaScript", "-e", code], capture_output=True, text=True, timeout=20); print("  part", name, "| code", r.returncode, "|", r.stdout.strip()[:80], "|", r.stderr.strip()[-160:].replace("\n", " "), flush=True)
         except subprocess.TimeoutExpired: print("  part", name, "| too slow", flush=True)
-for n in ("0_before", "1_open_2", "2_bar", "3_card"): log_picture(n)
+back.kill()
+for n in ("2_bar", "3_card"): log_picture(n)
 print("PROBLEMS:", bad); sys.exit(1 if bad else 0)

@@ -9,7 +9,7 @@ def check(name, got, want):
     ok = want(got) if callable(want) else got == want
     if not ok: bad += 1
     print("ok " if ok else "BAD", name, "" if ok else got)
-tmp = Path(tempfile.mkdtemp(dir=Path(__file__).resolve().parent)); M.HOME = tmp; M.DATA = tmp / "data"
+import atexit, shutil; tmp = Path(tempfile.mkdtemp(dir=Path(__file__).resolve().parent)); atexit.register(shutil.rmtree, tmp, True); M.HOME = tmp; M.DATA = tmp / "data"
 calls, answer = [], {"button": "Allow"}
 def fake(*a, timeout=30):
     calls.append(a); s = " ".join(a)
@@ -90,4 +90,4 @@ answer["button"] = "later"; check("no answer = not allowed", (ask("POST", "/do",
 answer["button"] = "Don't allow"; check("Don't allow is kept", (ask("POST", "/do", body=B)[1]["ok"], ask("GET", "/status")[1]["automation"]), (False, "blocked"))
 (M.DATA/"permission.json").unlink(); answer["button"] = "Allow"
 check("Allow works", ask("POST", "/do", body=B)[1], {"ok": True, "say": "Opening Notes."}); check("bad request", ask("POST", "/do", body="{oops")[0], 400)
-srv.shutdown(); import shutil; shutil.rmtree(tmp); print("PROBLEMS:", bad); sys.exit(1 if bad else 0)
+srv.shutdown(); print("PROBLEMS:", bad); sys.exit(1 if bad else 0)

@@ -17,6 +17,7 @@ async function page(browser, name, opt) {
     const tip = await p.evaluate(() => document.querySelector("#start").innerText.includes("Home Screen"));
     await p.evaluate(() => { document.querySelector("#start").style.display = "none"; });
     let r; try { r = await p.evaluate(fs.readFileSync(path.join(__dirname, "apple_page_test.js"), "utf8")); } catch (e) { r = ["crash " + e.message, "", "PROBLEMS 1"]; }
+    try { const q = await p.evaluate(fs.readFileSync(path.join(__dirname, "bar_page_test.js"), "utf8")); console.log("  the bar:", q[2]); r.push(...q.slice(3)); } catch (e) { r.push("crash bar " + e.message); }
     const wrong = r.filter(x => /^(BAD|crash)/.test(x)); bad += wrong.length + errs.length;
     console.log(name, r[0], r[1], r[2], "home tip:", tip, "page errors:", errs.length, "\n  " + [...wrong, ...errs].join("\n  "));
     const e = await p.evaluate(async () => { try { await VoiceEngine.init(); await VoiceEngine._test.feed(new Float32Array(16000)); return "voice engine ready"; } catch (x) { return "voice engine: " + (x.message || x); } });
@@ -32,6 +33,7 @@ async function page(browser, name, opt) {
     const r = await p.evaluate(async () => {
       let next = {action: "mac", target: "system", message: "health"}; gemini = async () => JSON.stringify(next); speak = async () => {}; document.querySelector("#start").style.display = "none";
       await handle("automation mode on"); const a = $("msg").textContent; await handle("how is my mac"); const s = $("msg").textContent; next = {action: "mac", target: "app", message: "calculator"}; await handle("open calculator"); return [JARVIS_APPLE.kind, a, s, $("msg").textContent]; });
+    await p.evaluate(async () => { ENGINE_CB.onWake(); await new Promise(r => setTimeout(r, 1500)); }); const st = JSON.parse(fs.readFileSync(path.join(d, "bar.json"), "utf8")), bar = st.open && await p.evaluate(() => JARVIS_APPLE.bar.far); await p.evaluate(() => sleep(true)); bad += !bar; console.log(bar ? "ok  " : "BAD ", "Hey Jarvis in Chrome opens the bar on the Mac");
     const ok = r[0] === "Mac" && /connected to/.test(r[1]) && /gigabytes free/.test(r[2]) && /Opening Calculator/.test(r[3]); bad += !ok; console.log(ok ? "ok  " : "BAD ", "Chrome with the real helper:", JSON.stringify(r)); await b.close();
   } catch (e) { bad++; console.log("BAD  Chrome:", e.message.slice(0, 300)); } finally { h.kill(); }
   console.log("PROBLEMS:", bad); process.exit(bad ? 1 : 0);

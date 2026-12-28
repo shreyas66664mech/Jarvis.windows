@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""J.A.R.V.I.S. for Mac, version 1.11: the helper that lets the JARVIS website control THIS Mac.
+"""J.A.R.V.I.S. for Mac, version 1.12: the helper that lets the JARVIS website control THIS Mac.
 
 Safety:
 - it listens only on 127.0.0.1 (this Mac), never on the network or the internet
@@ -21,13 +21,14 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
 PORT = 8770
-VERSION = "1.11"
+VERSION = "1.12"
 HOME = Path.home()
 DATA = HOME / "Library" / "Application Support" / "JARVIS"
 ALLOWED = {"https://shreyas66664mech.github.io"}
@@ -388,7 +389,7 @@ def do_file(t):
 
 
 def do_screen(_):
-    with tempfile.TemporaryDirectory() as d:
+    with BAR.hidden(), tempfile.TemporaryDirectory() as d:
         p = Path(d) / "screen.jpg"
         ok, _ = run("screencapture", "-x", "-m", "-t", "jpg", str(p))
         if not ok or not p.exists():
@@ -402,7 +403,83 @@ def do_clipboard(_):
     return (True, "You copied: " + out[:600]) if ok and out else (True, "Nothing is copied.")
 
 
-ACTIONS = {"send": do_send, "reminder": do_reminder, "note": do_note, "url": do_url, "file": do_file, "screen": do_screen, "clipboard": do_clipboard,
+# ---------------------------------------------------------------- the bar at the top (version 1.12)
+class Bar:
+    """hands what the page says to the see-through window (jarvis_bar.js). It draws only; clicks go through it."""
+    def __init__(self):
+        self.lock, self.steps, self.n, self.open, self.hide, self.proc = threading.Lock(), [], 0, False, False, None
+
+    def write(self):
+        DATA.mkdir(parents=True, exist_ok=True)
+        new = DATA / "bar.new"
+        new.write_text(json.dumps({"open": self.open, "hide": self.hide, "steps": self.steps}), encoding="utf-8")
+        new.replace(DATA / "bar.json")
+
+    @staticmethod
+    def clean(d):
+        """only the known fields, only plain text"""
+        o, text = {}, lambda v, n: str(v or "")[:n]
+        for k in ("open", "portal", "mine", "say", "said"):
+            if k in d:
+                o[k] = bool(d[k])
+        for k, top in (("mode", 3), ("secs", 600), ("keep", 600)):
+            if isinstance(d.get(k), (int, float)):
+                o[k] = max(0, min(top, d[k]))
+        if "line" in d:
+            o["line"] = text(d["line"], 200)
+        if re.fullmatch(r"data:image/(webp|png);base64,[A-Za-z0-9+/=]{1,60000}", str(d.get("pet") or "")):
+            o["pet"] = d["pet"]
+        c = d.get("card")
+        if isinstance(c, dict):
+            steps = [[text(s[0], 40), text(s[1], 220)] for s in (c.get("steps") or [])[:5] if isinstance(s, list) and len(s) == 2]
+            if steps:
+                o["card"] = {"kind": text(c.get("kind"), 24), "title": text(c.get("title"), 60), "steps": steps}
+        return o
+
+    def put(self, d):
+        with self.lock:
+            o = self.clean(d)
+            if o.get("open") and not self.open:
+                self.steps = []
+            self.open = o.get("open", self.open)
+            self.n += 1
+            self.steps = (self.steps + [{"n": self.n, "d": o}])[-40:]
+            self.write()
+            if self.open and (self.proc is None or self.proc.poll() is not None):
+                here = Path(__file__).resolve().parent
+                try:
+                    self.proc = subprocess.Popen(["osascript", "-l", "JavaScript", str(here / "jarvis_bar.js"), str(here), str(DATA / "bar.json")],
+                                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError:
+                    return False
+            return True
+
+    @contextmanager
+    def hidden(self):
+        """JARVIS looks at the screen without seeing its own bar"""
+        if not self.open:
+            yield
+            return
+        with self.lock:
+            self.hide = True
+            self.write()
+        time.sleep(0.3)
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.hide = False
+                self.write()
+
+
+BAR = Bar()
+
+
+def do_bar(d):
+    return (BAR.put(d), "") if isinstance(d, dict) else (False, "")
+
+
+ACTIONS = {"bar": do_bar, "send": do_send, "reminder": do_reminder, "note": do_note, "url": do_url, "file": do_file, "screen": do_screen, "clipboard": do_clipboard,
            "app": do_app, "quit": do_quit, "settings": do_settings, "media": do_media, "organize": do_organize, "system": do_system, "script": do_shortcut, "shortcut": do_shortcut}
 
 
@@ -410,7 +487,7 @@ def do(action, target):
     f = ACTIONS.get(str(action or "").lower().strip())
     if not f:
         return False, "I can't do that on the Mac yet."
-    if f in (do_send, do_reminder):                             # these need several fields
+    if f in (do_send, do_reminder, do_bar):                             # these need several fields
         return f(target)
     return f(str(target or "").strip()[:2000])
 
@@ -458,7 +535,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/do":
             return self._send(404, {"ok": False})
         try:
-            req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20000)) or b"{}")
+            req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 90000)) or b"{}")
             action, target = req.get("action"), req.get("target")
         except Exception:
             return self._send(400, {"ok": False, "say": "Bad request."})
@@ -468,7 +545,8 @@ class Handler(BaseHTTPRequestHandler):
             ok, say, *image = do(action, target)
         except Exception as e:
             ok, say, image = False, f"That failed: {e}", []
-        print(time.strftime("%H:%M:%S"), "OK " if ok else "NO ", action, "->", "(your copied text)" if action == "clipboard" else say, flush=True)
+        if action != "bar":
+            print(time.strftime("%H:%M:%S"), "OK " if ok else "NO ", action, "->", "(your copied text)" if action == "clipboard" else say, flush=True)
         self._send(200, {"ok": ok, "say": say, **({"image": image[0]} if image else {})})
 
     def log_message(self, *args):

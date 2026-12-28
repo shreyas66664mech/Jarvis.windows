@@ -21,9 +21,17 @@ jobs:
           /usr/bin/python3 tests/mac_helper_test.py
       - name: The helper on this real Mac
         if: always()
+        env:
+          BAR_PICTURES: /tmp/bar
         run: /usr/bin/python3 tests/mac_real_test.py
       - name: The page in Apple's browser engine and in Chrome
         if: always()
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1 >/dev/null 2>&1 && npx playwright install webkit >/dev/null 2>&1
           NODE_PATH=/tmp/pw/node_modules node "$GITHUB_WORKSPACE/tests/browser_test.js"
+      - name: Pictures of the bar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bar
+          path: /tmp/bar/*.png

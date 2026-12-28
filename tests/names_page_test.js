@@ -18,6 +18,6 @@
   V6.guest = true; ck("guest refused", await T.takes("call me Bob"), t => /owner/.test(t)); V6.guest = keep.guest;
   gemini = keep.gemini; window.__ajNames("", "JARVIS"); ck("back to JARVIS", document.querySelector("h1").textContent, t => /J\.A\.R\.V\.I\.S/.test(t));
   uname = keep.uname; store.set("jarvis.name", uname); $("uname").textContent = (uname || "BOSS").toUpperCase(); window.__ajNames("", keep.bot); busy = keep.busy; speakingNow = keep.speakingNow; voiceOn = keep.voiceOn;
-  const h = Math.round(document.getElementById("app").getBoundingClientRect().height); if (innerWidth <= 900) ck("dashboard is short", h, v => v < (innerWidth < 350 ? 1450 : innerWidth > 600 ? 2000 : 1350)); ck("no sideways scrolling", document.documentElement.scrollWidth <= innerWidth + 1, true);
+  const h = Math.round(document.getElementById("app").getBoundingClientRect().height); if (innerWidth <= 900) ck("dashboard is short", h, v => v < (innerWidth > 600 ? 2000 : 640)); ck("no sideways scrolling", document.documentElement.scrollWidth <= innerWidth + 1, true);
   return [innerWidth + "x" + innerHeight, "height " + h, "PROBLEMS " + bad, ...out];
 })()

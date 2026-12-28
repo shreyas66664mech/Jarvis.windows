@@ -28,7 +28,7 @@
   function open() {
     rest(); if (B.open) return; B.open = true;
     B.far = !!(A.mac && P().on && P().conn && P().run);
-    send({open: true, mode: 1, pet: petPic}); robot().then(p => { if (p && B.open) send({pet: p}); });
+    send({open: true, mode: 1, pet: petPic, name: store.get("jarvis.botName", "") || "JARVIS"}); robot().then(p => { if (p && B.open) send({pet: p}); });
   }
   function shut() { if (!B.open) return; clearTimeout(off); send({open: false, mode: 0}); B.open = false; B.turn++; }
   B.show = open; B.hide = shut;

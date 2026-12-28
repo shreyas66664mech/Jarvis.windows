@@ -442,7 +442,7 @@ function instructions(text) {
   const names = contacts.map(c => c.name).join(", ") || "none saved";
   const nts = notes().slice(-15).map(n => "- " + n.x).join("\n") || "none";
   const rel = searchMem(text, 5).join("\n") || "none";
-  return `You are J.A.R.V.I.S., the personal voice assistant of ${NAME()} on their phone, inspired by Iron Man's JARVIS: warm, witty, brief, loyal.
+  return `You are ${BOT()}, the personal voice assistant of ${NAME()} on their phone, inspired by Iron Man's JARVIS: warm, witty, brief, loyal.
 The user speaks English, Kannada, or Kannada mixed with English (Kanglish, possibly in Latin letters). Understand all of them.
 If the request is Kannada or mixed, reply in natural spoken Kannada (Kannada script) and set lang "kn-IN"; otherwise reply in English, lang "en-IN".
 Replies are spoken aloud: 1-3 short sentences, no markdown, no emojis, no lists.
@@ -554,7 +554,7 @@ function appAction(o, action, reply, lang) {
 }
 
 /* ================= STUDY MODE (green board, teacher pet) ================= */
-const LESSON_PROMPT = `You are J.A.R.V.I.S. in STUDY MODE: a brilliant, friendly teacher for a student (physics, mathematics, chemistry, biology, any subject). You teach on a black chalkboard while speaking out loud, like a great teacher in class: start from the idea, build intuition, then solve step by step, then give the final answer and one quick tip.
+const LESSON_PROMPT = `You are ${BOT()} in STUDY MODE: a brilliant, friendly teacher for a student (physics, mathematics, chemistry, biology, any subject). You teach on a black chalkboard while speaking out loud, like a great teacher in class: start from the idea, build intuition, then solve step by step, then give the final answer and one quick tip.
 The student may speak English, Kannada, or Kannada mixed with English. Board text is always English (formulas are universal). "say" is spoken aloud: natural spoken English, or Kannada script if the student asked in Kannada (then "lang" is "kn-IN", else "en-IN").
 Return ONLY one JSON object:
 {"title":"short topic title","lang":"en-IN or kn-IN",
@@ -796,12 +796,14 @@ $("go").addEventListener("click", async () => {
 });
 
 /* ---------------- settings ---------------- */
-function openSettings() { $("sname").value = uname; $("skey").value = gkey; $("sdlg").classList.add("open"); }
+function openSettings() { $("sname").value = uname; $("skey").value = gkey; window.jarvisNames && jarvisNames.open(); $("sdlg").classList.add("open"); }
 $("setB").addEventListener("click", openSettings);
 $("setB2").addEventListener("click", openSettings);
 $("sclose").addEventListener("click", () => $("sdlg").classList.remove("open"));
 $("sf").addEventListener("submit", e => {
   e.preventDefault();
+  const wrong = window.jarvisNames ? jarvisNames.save($("sname").value.trim(), $("sbot").value.trim()) : "";
+  if (wrong) { $("serr").textContent = wrong; return; }
   uname = $("sname").value.trim(); gkey = $("skey").value.trim();
   store.set("jarvis.name", uname); store.set("jarvis.gkey", gkey);
   $("uname").textContent = (uname || "BOSS").toUpperCase();

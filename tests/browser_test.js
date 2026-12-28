@@ -18,6 +18,7 @@ async function page(browser, name, opt) {
     await p.evaluate(() => { document.querySelector("#start").style.display = "none"; });
     const more = [];
     try { const q = await p.evaluate(fs.readFileSync(path.join(__dirname, "bar_page_test.js"), "utf8")); console.log("  the bar:", q[2]); more.push(...q.slice(3)); } catch (e) { more.push("crash bar " + e.message); }
+    try { const q = await p.evaluate(fs.readFileSync(path.join(__dirname, "names_page_test.js"), "utf8")); console.log("  names:", q[1], q[2]); more.push(...q.slice(3)); } catch (e) { more.push("crash names " + e.message); }
     let r; try { r = await p.evaluate(fs.readFileSync(path.join(__dirname, "apple_page_test.js"), "utf8")); } catch (e) { r = ["crash " + e.message, "", "PROBLEMS 1"]; }
     r.push(...more);
     const wrong = r.filter(x => /^(BAD|crash)/.test(x)); bad += wrong.length + errs.length;

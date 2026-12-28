@@ -129,6 +129,58 @@ body.asleep #sleepnote{display:block}
   #wave,#crypto{display:none}
   .pnl{min-height:170px}
 }
+#hd{position:relative}
+#setB{position:absolute;top:0;right:0;z-index:5;width:44px;height:44px;display:grid;place-items:center;padding:0;cursor:pointer;
+  background:rgba(3,16,24,.75);border:1px solid rgba(79,227,255,.5);border-radius:8px;color:var(--cy)}
+#setB svg{width:24px;height:24px}
+#setB:focus-visible{outline:2px solid var(--cy)}
+#sbox{max-height:94vh;overflow:auto}
+#sbox .note{margin:0}
+#serr{margin:0;color:#ff8088;font-size:15px}#serr:empty{display:none}
+/* phones: everything in about one screen and a half */
+@media (max-width:600px){
+  #app{gap:8px;padding:8px 8px 10px;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"hd hd" "c c" "b b"}
+  #hd{text-align:left;padding-right:52px}
+  .plate{display:block;padding:6px 14px 7px;text-align:center}
+  h1{font-size:15px;letter-spacing:.12em;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:8px;letter-spacing:.04em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .line{margin-top:4px;font-size:9px;letter-spacing:.02em;text-align:center;white-space:nowrap}
+  #c{min-height:0;height:232px}
+  #orb{width:150px;top:46%}
+  #b{display:block}
+  #console{gap:5px;padding:7px 10px 9px;clip-path:none}
+  #chat{min-height:40px;font-size:15px}
+  #console .btn{font-size:10px;padding:4px 9px}
+  #console .row{gap:6px}
+  #console div.row{flex-wrap:nowrap}
+  #console div.row .btn{flex:1 1 auto}
+  .row input#typed{flex:1 1 100%}
+  #f .btn{flex:1}
+  #l,#r{display:contents}
+  .pnl,.pnl:has(#modes){min-height:0}
+  .pnl:has(#modes),.pnl:has(.tiles){grid-column:1/-1}
+  .pnl:has(#radar){order:1}.pnl:has(#spec){order:1}.pnl:has(#battT){order:2}.pnl:has(.checks){order:2}.pnl:has(#modes){order:3}.pnl:has(.tiles){order:0}
+  .ph{padding:4px 8px;font-size:9.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pb{padding:6px 8px;gap:4px}
+  .pb canvas{min-height:0;height:46px;flex:none}
+  .lbl{font-size:9.5px}.val{font-size:12px}
+  .bar{height:6px;margin-top:2px}
+  .checks{gap:4px;font-size:10px}.checks div::before{width:13px;height:13px;font-size:9px}
+  .big{font-size:16px;line-height:1.1;white-space:nowrap}
+  .long{display:none}
+  #ldate{font-size:11.5px;line-height:1.15;display:block}
+  #radar{width:36%;max-width:36%!important;height:64px}
+  .tiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  .tile{min-height:46px;padding:4px 1px;font-size:7px;letter-spacing:0}
+  .tile svg{width:18px;height:18px}
+  #l #modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font:600 12px var(--body);letter-spacing:.02em}
+  #l #modes>*{grid-column:1/-1}
+  #l #modes>.m{grid-column:auto;padding:3px 6px;gap:5px;white-space:nowrap}
+  #l #modes>.gguide:not(.on){display:none}
+  #l #modes>.gguide.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#l #modes>.gguide .gt{grid-column:1/-1}
+  #l #modes .m i{width:7px;height:7px}
+  body.asleep #l .pnl,body.asleep #r .pnl{opacity:.12;transition:opacity .6s}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -138,8 +190,9 @@ body.asleep #sleepnote{display:block}
 <body class="asleep">
 <div id="app">
   <header id="hd">
+    <button id="setB" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M10.2 2.5h3.6l.5 2.7 1.8.8 2.3-1.6 2.5 2.5-1.6 2.3.8 1.8 2.7.5v3.6l-2.7.5-.8 1.8 1.6 2.3-2.5 2.5-2.3-1.6-1.8.8-.5 2.7h-3.6l-.5-2.7-1.8-.8-2.3 1.6-2.5-2.5 1.6-2.3-.8-1.8-2.7-.5v-3.6l2.7-.5.8-1.8-1.6-2.3 2.5-2.5 2.3 1.6 1.8-.8z" transform="translate(1.2 1.2) scale(.9)"/></svg></button>
     <div class="plate"><h1>J.A.R.V.I.S. // SR-OS</h1>
-      <div class="sub">PERSONAL AI COMPANION SYSTEM v1.12 // USER: <span id="uname">BOSS</span></div></div>
+      <div class="sub"><span class="long">PERSONAL </span>AI COMPANION<span class="long"> SYSTEM</span> v1.12 // USER: <span id="uname">BOSS</span></div></div>
     <div class="line">SYSTEM: <b id="online">ONLINE</b> // <span id="clock">--:--:--</span> // COGNITIVE SYNC: <b id="sync">98.4%</b></div>
   </header>
 
@@ -199,7 +252,6 @@ body.asleep #sleepnote{display:block}
       <div class="row" style="justify-content:center">
         <button class="btn" id="lang" type="button">LANGUAGE: ENGLISH</button>
         <button class="btn" id="hush" type="button">VOICE: ON</button>
-        <button class="btn" id="setB" type="button">SETTINGS</button>
       </div>
     </div>
     <div id="crypto"><b>CRYPTOGRAPHIC DATA</b><div id="hex"></div></div>
@@ -217,11 +269,16 @@ body.asleep #sleepnote{display:block}
 <div id="sdlg" role="dialog" aria-modal="true" aria-labelledby="sh"><div id="sbox">
   <h2 id="sh">SETTINGS</h2>
   <form id="sf" style="display:grid;gap:10px">
-    <label class="lbl" for="sname">YOUR NAME</label>
-    <input id="sname" placeholder="e.g. Tony" autocomplete="off">
+    <label class="lbl" for="sname" data-keep>WHAT JARVIS CALLS YOU</label>
+    <input id="sname" placeholder="e.g. Tony" autocomplete="off" maxlength="20">
+    <label class="lbl" for="sbot" data-keep>WHAT YOU CALL JARVIS</label>
+    <input id="sbot" placeholder="JARVIS" autocomplete="off" maxlength="20">
+    <p class="note" data-keep>For example Ultron: then say “Hey Ultron”. “Hey Jarvis” always works too.</p>
+    <div class="row"><button class="btn" id="scanB" type="button">CONNECT LAPTOP</button><span class="note" id="slink" style="flex:1"></span></div>
     <label class="lbl" for="skey">GEMINI API KEY</label>
     <input id="skey" type="password" placeholder="Paste your Gemini API key" autocomplete="off">
     <p class="note">The key is saved only in this browser on this device. It is never put on GitHub or sent anywhere except to Google Gemini. Get one free at aistudio.google.com/apikey.</p>
+    <p id="serr" role="alert"></p>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="sclose" type="button">CLOSE</button><button class="btn main" type="submit">SAVE</button></div>
   </form>
 </div></div>
@@ -261,6 +318,7 @@ function say(text) { $("msg").textContent = text; }
 let uname = store.get("jarvis.name", "");
 let gkey = store.get("jarvis.gkey", "");
 const NAME = () => uname || "Boss";
+const BOT = () => store.get("jarvis.botName", "") || "J.A.R.V.I.S.";
 function you(text) { $("you").textContent = text ? NAME().toUpperCase() + ": " + text : ""; }
 $("uname").textContent = (uname || "BOSS").toUpperCase();
 function sleep(on) { awake = !on; document.body.classList.toggle("asleep", on); petMsg(); }
@@ -387,7 +445,7 @@ requestAnimationFrame(frame);
 <script src="study_board.js?v=20261224_202327"></script>
 <script src="voice_engine.js?v=20261225_final1"></script>
 
-<script src="jarvis_core.js?v=20261225_final1"></script>
+<script src="jarvis_core.js?v=20261228_names1"></script>
 
 <script src="jarvis_v6.js?v=20261225_final1"></script>
 <script src="setup_wizard.js?v=20261228_apple1"></script>
@@ -399,10 +457,11 @@ requestAnimationFrame(frame);
 <script src="jarvis_final.js?v=20261225_final1"></script>
 <script src="apple.js?v=20261228_v112"></script>
 <script src="apple_plus.js?v=20261228_v112"></script>
-<script src="mac/bar_view.js?v=20261228_v112"></script>
-<script src="apple_bar.js?v=20261228_v112"></script>
+<script src="mac/bar_view.js?v=20261228_names1"></script>
+<script src="apple_bar.js?v=20261228_names1"></script>
 <script src="install.js?v=20261228_apple1"></script>
 <script src="face_auth.js?v=20261225_final1"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="jarvis_names.js?v=20261228_names1"></script>
 </body>
 </html>

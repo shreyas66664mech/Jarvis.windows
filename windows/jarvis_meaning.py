@@ -1,5 +1,6 @@
 """MEANING_PATCH: what does the owner MEAN? The exact sentences in jarvis_call.py and jarvis_power.py are only the quick way.
 A sentence that sounds like one of those features but is said in another way goes to Gemini, which tells the meaning.
+NAMES_PATCH: names and connecting a phone are not calls.
 Nothing is done here. The features themselves still check guest mode, ask yes or no, and so on."""
 import json, re, sys, threading, time
 
@@ -28,7 +29,7 @@ slightly wrong, and it may be in English, Kannada or a mix. Judge the MEANING, n
 - "timer": reach the owner after some time or at a clock time. "minutes" = minutes from now, "about" = what it is about.
 - "now": ring the owner's phone right now, also to test it or to find a lost phone.
 - "none": everything else. Calling or messaging ANOTHER person (call mom, tell Rahul to call me, inform my friend I'm outside), a reminder that is only
-  spoken (remind me at 5 to drink water), a question about calls, settings of a phone, or a plain task without any wish to be told afterwards.
+  spoken (remind me at 5 to drink water), telling which NAME to use (call me Ravi, I will call you Ultron), connecting or pairing a phone with this laptop, a question about calls, settings of a phone, or a plain task without any wish to be told afterwards.
 "task": only for "done": the work itself as a clear English order for the laptop, WITHOUT the part about calling and WITHOUT that the owner goes away.
   Keep every detail, names, web addresses and numbers, also how long the work may take ("research TOPIC for 5 minutes"). When a file or program has to be fetched, start with "download". "" only when the sentence does not say WHICH work
   (when the download is finished, once this is over). When it names the work (after completing the research on TOPIC, once you downloaded NAME), that is the task.

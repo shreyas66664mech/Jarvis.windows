@@ -145,7 +145,7 @@ html.d3 #r{transform:rotateY(-22deg) translateZ(8px)}
     const t = (you && you.textContent || "").trim();
     if (!t || t === lastYou) return;
     lastYou = t;
-    const m = t.match(/^(SHREYAS|GUEST):\s*(.*)$/s);
+    const m = t.match(/^([^:\n]{2,20}):\s*(.*)$/s)   /* NAMES_PATCH */;
     bubble("dpU", m ? m[1] : "YOU", m ? m[2] : t);
     logLine("You: " + (m ? m[2] : t));
   }
@@ -154,7 +154,7 @@ html.d3 #r{transform:rotateY(-22deg) translateZ(8px)}
     if (!t || t === lastMsg) return;
     lastMsg = t;
     readYou();                                          // keep the order: question first, then answer
-    bubble("dpJ", "J.A.R.V.I.S.", t);
+    bubble("dpJ", window.NAMES ? NAMES.title : "J.A.R.V.I.S.", t);
   }
   if (msg) { readMsg(); new MutationObserver(readMsg).observe(msg, {childList: true, characterData: true, subtree: true}); }
   if (you) new MutationObserver(readYou).observe(you, {childList: true, characterData: true, subtree: true});
@@ -175,7 +175,7 @@ html.d3 #r{transform:rotateY(-22deg) translateZ(8px)}
     if (!raw || raw === lastStat) return;
     lastStat = raw;
     const key = Object.keys(SAY).find(k => raw.includes(k));
-    act.querySelector(".txt").textContent = key ? SAY[key] : raw;
+    act.querySelector(".txt").textContent = key ? SAY[key].replace("JARVIS", window.NAMES ? NAMES.bot.toUpperCase() : "JARVIS") : raw;
     act.classList.toggle("busy", /PROCESSING|WORKING|RETRYING|RECONNECTING|TEACHING|LESSON/.test(raw));
     act.classList.toggle("err", /ERROR|STOPPED|ALARM|ALERT|BRIDGE/.test(raw));
   }

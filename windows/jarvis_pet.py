@@ -15,6 +15,7 @@ The 3D drawing is done in pet_render.py (Python + numpy, no browser),
 so only the dragon itself is visible: no box, no background.
 """
 
+import base64
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -44,6 +45,8 @@ import tkinter as tk  # noqa: E402
 
 from pet_render import KEY_RGB, PetRenderer  # noqa: E402
 import robot_sprite  # noqa: E402  ROBOT_PETS_PATCH
+import numpy as np  # noqa: E402
+import jarvis_bar_link as BARL  # noqa: E402  BAR_V112
 
 # ------------------------------------------------------------ settings
 PET_WIDTH = 80           # pet size (at 100% Windows scaling)
@@ -143,6 +146,8 @@ class Pet:
         self.label = tk.Label(self.root, bg=KEY_HEX, bd=0, highlightthickness=0, cursor="hand2")
         self.label.pack()
         self.photo = None
+        self.bar, self.bar_spot = BARL.state(), BARL.pet()          # BAR_V112: the bar at the top of the screen
+        self.size_k, self.bar_was, self.img = 1.0, False, None
 
         # state
         self.launch_until = 0.0
@@ -166,7 +171,7 @@ class Pet:
         self.last_draw = time.time()
         self.last_move = time.time()
 
-        self.menu = tk.Menu(self.root, tearoff=0)
+        self.menu = tk.Menu(self.root, tearoff=0, postcommand=self.menu_names)      # NAMES_PATCH
         self.menu.add_command(label="Open JARVIS", command=self.clicked)
         self.menu.add_command(label="Stop JARVIS", command=self.stop_jarvis)
         self.menu.add_command(label="Change pet...", command=self.change_pet)
@@ -186,6 +191,51 @@ class Pet:
             self.root.after(500, self.launch_jarvis)
         self.root.after(int(1000 / FPS_MOVE), self.move_tick)
         self.root.after(int(1000 / FPS_DRAW), self.draw_tick)
+        self.root.after(200, self.bar_tick)
+
+    # ------------------------------------------------------------ BAR_V112: "Hey Jarvis": the pet jumps into its circle of light
+    def bar_tick(self):
+        wait = 50
+        try:
+            now = time.time()
+            s = self.bar.get()
+            self.bar_spot.put({"x": self.pos[0], "y": self.pos[1], "w": self.w, "h": self.h, "t": now, "hwnd": user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()})
+            k = BARL.pet_scale(s, now)
+            is_open = BARL.fresh(s) and bool(s.get("open")) and not s.get("dash")
+            if self.bar_was and not is_open and not s.get("dash"):
+                self.sit(SIT_AFTER_GO)                              # "Go": it comes out here, then waits on the Wi-Fi icon
+                self.wait_spot = True
+            self.bar_was = is_open
+            if k != self.size_k:
+                if k <= 0.02:
+                    self.root.withdraw()
+                elif self.size_k <= 0.02:
+                    self.root.deiconify(); self.root.attributes("-topmost", True)
+                self.size_k = k
+                if k > 0.02 and self.img is not None:
+                    self.show_img()
+                wait = 16
+            elif is_open and k > 0.02 or (BARL.fresh(s) and now - s.get("shut_t", 0) < 2):
+                wait = 16
+        except Exception:
+            log(traceback.format_exc())
+        self.root.after(wait, self.bar_tick)
+
+    def show_img(self):
+        img, k = self.img, self.size_k
+        if k < 0.995:                                               # smaller around its middle; only its own colours, so no box appears
+            h, w = img.shape[:2]
+            y, x = np.arange(h), np.arange(w)
+            sy, sx = np.round((y - h / 2) / k + h / 2).astype(int), np.round((x - w / 2) / k + w / 2).astype(int)
+            ok = ((sy >= 0) & (sy < h))[:, None] & ((sx >= 0) & (sx < w))[None, :]
+            small = img[np.clip(sy, 0, h - 1)][:, np.clip(sx, 0, w - 1)]
+            img = np.where(ok[:, :, None], small, np.array(KEY_RGB, np.uint8))
+        ppm = b"P6 %d %d 255\n" % (self.w, self.h) + img.astype(np.uint8).tobytes()
+        if self.photo is None:
+            self.photo = tk.PhotoImage(data=ppm, format="PPM")
+            self.label.configure(image=self.photo)
+        else:
+            self.photo.configure(data=ppm, format="PPM")
 
     # ------------------------------------------------------------ robot pets (ROBOT_PETS_PATCH)
     def make_renderer(self):
@@ -341,13 +391,38 @@ class Pet:
             time.sleep(60)
 
     # ------------------------------------------------------------ WAKE_PATCH: the owner's phone calls while JARVIS is closed
+    def menu_names(self):
+        """NAMES_PATCH: the menu shows the name the owner gave"""
+        try:
+            import jarvis_names
+            jarvis_names._load()
+            self.menu.entryconfig(0, label="Open " + jarvis_names.bot())
+            self.menu.entryconfig(1, label="Stop " + jarvis_names.bot())
+        except Exception:
+            log(traceback.format_exc())
+
     def watch_phone(self):
         try:
             import jarvis_call
             jarvis_call._log = lambda m: log("phone: " + str(m)[:150])
             line = jarvis_call.line()
-            if line:
-                line.listen("ph", lambda m: self.phone_knock(line, m))
+            while True:                                  # OWNERLINK_V1: when another phone becomes the owner, listen to that one
+                while line is None:                      # NAMES_PATCH: a phone can be connected later
+                    time.sleep(10)
+                    line = jarvis_call.line()
+                def new(at=[0.0, False]):
+                    if time.time() - at[0] > 5:
+                        at[0] = time.time()
+                        try:
+                            at[1] = base64.b64decode(json.loads(jarvis_call.LINK.read_text(encoding="utf-8"))["key"]) != line.key
+                        except FileNotFoundError:
+                            at[1] = True                 # the owner said "forget my phone"
+                        except (OSError, ValueError, KeyError):
+                            pass
+                    return at[1]
+                line.listen("ph", lambda m: self.phone_knock(line, m), new)
+                jarvis_call._LINE[0] = None
+                line = jarvis_call.line()
         except Exception:
             log(traceback.format_exc())
 
@@ -390,7 +465,9 @@ class Pet:
                     self.wait_spot = False          # JARVIS just started: free to play
                 self.was_running = self.jstate["running"]
 
-            if not self.drag or not self.drag["moved"]:
+            if self.size_k < 1:                          # BAR_V112: inside the circle: it stays where it jumped in
+                self.moving, self.target = False, None
+            elif not self.drag or not self.drag["moved"]:
                 st = self.jstate
                 if (not st["running"]) or st["dashboard"] or self.wait_spot or now < self.sit_until:
                     if not st["running"]:
@@ -463,13 +540,10 @@ class Pet:
                 "lx": max(-1.0, min(1.0, (px - cx) / lim)),
                 "ly": max(-1.0, min(1.0, (py - cy) / lim))}
         self.renderer.update(dt, self.mood(), move)
-        img = self.renderer.render()
-        ppm = b"P6 %d %d 255\n" % (self.w, self.h) + img.tobytes()
-        if self.photo is None:
-            self.photo = tk.PhotoImage(data=ppm, format="PPM")
-            self.label.configure(image=self.photo)
-        else:
-            self.photo.configure(data=ppm, format="PPM")
+        if self.size_k <= 0.02 and self.img is not None:
+            return                                                  # BAR_V112: nobody sees it now
+        self.img = np.asarray(self.renderer.render())
+        self.show_img()
 
     def run(self):
         self.root.mainloop()

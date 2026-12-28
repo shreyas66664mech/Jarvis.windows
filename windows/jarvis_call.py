@@ -38,6 +38,11 @@ class Line:
         self.key, self.relay = key, relay
         name = lambda way: "jv" + hmac.new(key, ("topic " + way).encode(), hashlib.sha256).hexdigest()[:40]
         self.topics = {"pc": name("pc"), "ph": name("ph")}
+        self.on, self.mine = False, False
+
+    def gone(self):
+        """OWNERLINK_V1: another phone is the owner now, so this line is over"""
+        return self.mine and _LINE[0] is not self
 
     def lock(self, way, data):
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -63,7 +68,7 @@ class Line:
                 _log("relay: " + type(e).__name__)
         return False
 
-    def listen(self, way, got, stop=lambda: False):
+    def listen(self, way, got, stop=lambda: False, cap=60):
         """Calls got(message) for every real, new message. Reconnects by itself."""
         import requests
         since, wait = str(int(time.time())), 2
@@ -71,6 +76,8 @@ class Line:
             try:
                 with requests.get(self.relay + self.topics[way] + "/json", params={"since": since}, stream=True,
                                   timeout=(10, 100), headers=POWER.UA) as r:
+                    if r.status_code != 200:
+                        _log(f"the relay says {r.status_code}, trying again")
                     r.raise_for_status()
                     for line in r.iter_lines(chunk_size=1):
                         wait = 2
@@ -90,13 +97,15 @@ class Line:
                         if m["m"] in _SEEN or abs(time.time() * 1000 - m["t"]) > 180000:
                             continue
                         _SEEN.append(m["m"]); del _SEEN[:-500]
+                        if stop():                              # OWNERLINK_V1: nothing more from a phone that is not the owner any more
+                            return
                         try:
                             got(m)
                         except Exception as x:
                             _log("message failed: " + repr(x)[:200])
             except requests.RequestException:
                 pass
-            time.sleep(wait); wait = min(60, wait * 2)
+            time.sleep(wait); wait = min(cap, wait * 2)
 
 
 _LINE = [None]
@@ -120,8 +129,14 @@ def start(bridge):
     if (Path(__file__).resolve().parent / "whatsapp_mic.txt").exists():      # TALK_PATCH
         import jarvis_whatsapp
         threading.Thread(target=jarvis_whatsapp.repair, daemon=True).start()
-    if line() and not any(t.name == "JARVIS-Phone" for t in threading.enumerate()):
-        threading.Thread(target=line().listen, args=("ph", _from_phone), daemon=True, name="JARVIS-Phone").start()
+    listen_now()
+
+
+def listen_now():                                              # NAMES_PATCH: also called when a phone is connected while JARVIS runs
+    ln = line()
+    if ln and not ln.on:
+        ln.on = ln.mine = True
+        threading.Thread(target=ln.listen, args=("ph", _from_phone), kwargs={"stop": ln.gone}, daemon=True, name="JARVIS-Phone").start()
 
 
 def _awake():
@@ -131,6 +146,19 @@ def _awake():
 # ------------------------------------------------------------------ calling
 def live():
     return CALL["state"] == "answered" and time.time() - CALL["at"] < 600
+
+
+HEARD = [0.0]                                                    # CHECK_1228: when the phone last said something
+
+
+def lost():
+    """a call that is still marked as going on, but the phone has been silent for a minute"""
+    return live() and time.time() - max(HEARD[0], CALL.get("began", 0)) > 60 and not RUN["remote"]
+
+
+def over_now():
+    _log("the phone is gone, so the call is over")
+    CALL.update(state="ended", at=0.0)
 
 
 def ears_closed():
@@ -144,7 +172,7 @@ RINGS, GAP, SILENT = 2, 6, 110          # MISSED_PATCH: two calls (the phone rin
 
 def ring(text):
     """Call the owner. During a call it is simply said on the call."""
-    if live():
+    if live() and not lost():                                   # a lost call: ring again, the phone then just goes on
         return _send(k="say", c=CALL["id"], text=text)
     with _LOCK:
         if CALL.get("open"):                                    # it still rings for something else: one call tells both
@@ -212,6 +240,12 @@ def tell(text, waits=(0, 20, 60)):
 
 
 def _from_phone(m):
+    HEARD[0] = time.time()
+    if m.get("k") == "paired":                                 # NAMES_PATCH: the phone scanned the code
+        import jarvis_connect
+        jarvis_connect.paired(m); return
+    if m.get("k") in ("allow", "deny"):                        # OWNERLINK_V1: jarvis_gate hears these itself
+        return
     if m.get("k") == "dial":                                   # PHONE_ORDERS_PATCH: the owner wants to talk to this laptop
         if m["t"] / 1000 < _START - 5:
             _log("a knock that is too old"); return
@@ -253,6 +287,9 @@ def _from_phone(m):
     elif k == "cmd" and live():
         CALL["at"] = time.time()
         text = str(m.get("text") or "")[:400].strip()
+        named = bool(_LAPTOP.search(text))
+        if not named and _is_stop(text):           # CALLSTOP_PATCH: the owner is done with the call, not with JARVIS
+            _over(CALL["id"], "Goodbye."); return
         if not _ASKING.is_set():
             text = _here(text)
         if _ASKING.is_set():
@@ -260,7 +297,22 @@ def _from_phone(m):
         elif _secret(text):                                     # SHUT_PATCH: never keep, log or send a password
             _send(k="say", c=CALL["id"], text="Please don't tell me your password. I did not keep it, and I can't type it on the lock screen. What else should I do?")
         elif text:
-            _queue(text, remote=True, trusted=False)
+            _queue(text, remote=True, trusted=False, named=named)
+
+
+_LAPTOP = re.compile(r"(?i)\b(laptop|lap top|computer|pc|system)\b")
+
+
+def _is_stop(text):
+    f = getattr(POWER._main(), "is_stop", None)
+    return bool(f and f(text))
+
+
+def _over(cid, text):
+    """CALLSTOP_PATCH: ends the call; JARVIS on the laptop stays, so the phone can call again"""
+    _log("the owner ended the call by voice; JARVIS stays on")
+    CALL.update(state="ended", at=time.time())
+    _send(k="bye", c=cid, text=text)
 
 
 def _secret(text):
@@ -275,9 +327,9 @@ def _here(text):
     return t if len(t.split()) > 1 else text
 
 
-def _queue(text, remote, trusted):
+def _queue(text, remote, trusted, named=True):
     key = uuid.uuid4().hex                     # a ticket only this program can make; typed text can't pretend to be one
-    _TODO[key] = {"text": text, "remote": remote, "trusted": trusted, "cid": CALL["id"] if remote else ""}
+    _TODO[key] = {"text": text, "remote": remote, "trusted": trusted, "cid": CALL["id"] if remote else "", "named": named}
     _BRIDGE[0]._commands.put("\x02" + key)
 
 
@@ -370,6 +422,8 @@ def run(payload, do):
     try:
         do(("\x01" if job["trusted"] else "") + text)
     except KeyboardInterrupt:
+        if remote and not job["named"]:                         # CALLSTOP_PATCH: understood as "stop", but nobody said the laptop
+            _over(job["cid"], "Goodbye."); return
         if remote:
             _send(k="bye", c=job["cid"], text="JARVIS on the laptop is closing. Goodbye.")
         raise

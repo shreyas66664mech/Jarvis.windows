@@ -115,7 +115,10 @@ def weather_text():
 
 
 # ---------------- briefing ----------------
-def briefing_text(name="Shreyas", reminders=None):
+def briefing_text(name=None, reminders=None):
+    if name is None:                                 # NAMES_PATCH
+        import jarvis_names
+        name = jarvis_names.owner()
     now = datetime.datetime.now()
     hello = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 17 else "Good evening"
     out = [f"{hello}, {name}. It is {now:%A, %d %B}, {now:%I:%M %p}".replace(" 0", " ") + "."]

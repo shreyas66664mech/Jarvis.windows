@@ -6,6 +6,8 @@ import webbrowser
 import json
 import time
 from pathlib import Path
+import jarvis_names as _NAMES      # NAMES_PATCH
+import jarvis_connect as _CONNECT
 
 def _load_d3():
     try:
@@ -41,7 +43,7 @@ class JarvisBridge:
         self._window = None
 
         self.last_user = ""
-        self.last_message = "JARVIS is ready."
+        self.last_message = _NAMES.say("JARVIS is ready.")
         self.status = "SYSTEM ACTIVE // LISTENING"
         self.dashboard_visible = False
         self.guest = False  # GUEST_THEME_PATCH
@@ -104,6 +106,8 @@ class JarvisBridge:
             "perm_card": bool(self.perm_card),
             "d3": bool(self.d3),
             "automation": _automation_state(),
+            "names": _NAMES.both(),                      # NAMES_PATCH
+            "connect": _CONNECT.state(),                 # only how long the code stays, never the code
             "pet": _pet_choice()                         # ROBOT_PETS_PATCH
         }
 
@@ -123,6 +127,24 @@ class JarvisBridge:
         (Path(__file__).resolve().parent / "key.txt").write_text(key, encoding="utf-8")
         self.need_key = False
         return {"ok": True, "message": "Saved. Starting JARVIS..."}
+
+    # NAMES_PATCH: the settings box of the dashboard. The page of this program is the only one that can call these.
+    def set_names(self, owner, assistant):
+        if self.guest:
+            return {"ok": False, "message": "Only my owner can change this."}
+        ok, text = _NAMES.change(owner, assistant)
+        return {"ok": ok, "message": text}
+
+    def connect_show(self):
+        ok, text = _CONNECT.show()
+        return {"ok": ok, "message": text}
+
+    def connect_code(self):
+        return _CONNECT.code()
+
+    def connect_hide(self):
+        _CONNECT.hide()
+        return True
 
     def get_level(self):
         """VOICE_RING_PATCH: microphone loudness (0..1) and whether JARVIS is speaking."""
@@ -156,10 +178,10 @@ class JarvisBridge:
 
     def update_state(self, user=None, message=None, status=None):
         if user is not None:
-            self.last_user = str(user)
+            self.last_user = _NAMES.shown(str(user))
 
         if message is not None:
-            self.last_message = str(message)
+            self.last_message = _NAMES.say(str(message))
 
         if status is not None:
             self.status = str(status)

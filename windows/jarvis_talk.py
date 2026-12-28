@@ -7,10 +7,13 @@ from ctypes import wintypes
 from pathlib import Path
 
 MODELS = ("gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-latest")
-try:                                                 # another owner writes their name in owner_name.txt
-    OWNER = (Path(__file__).resolve().parent / "owner_name.txt").read_text(encoding="utf-8").strip() or "the owner of this number"
-except OSError:
-    OWNER = "the owner of this number"
+import jarvis_names as NAMES                         # NAMES_PATCH: the names are asked for each time, they can change
+
+
+def _owner():
+    return NAMES.real() or "the owner of this number"
+
+
 LONGEST = 240                                   # seconds of talking
 
 RULES = """You are JARVIS, the AI assistant of {owner}. You are on a live phone call with {who}, whom {owner} asked you to call.
@@ -31,9 +34,9 @@ def _log(m):
 
 
 class Talk:
-    def __init__(self, key, who, message, language="English", rules=RULES, voice="Charon", owner=OWNER):
+    def __init__(self, key, who, message, language="English", rules=RULES, voice="Charon", owner=None):
         self.key, self.voice = key, voice
-        self.rules = rules.format(owner=owner, who=who, message=message, language=language)
+        self.rules = NAMES.say(rules).format(owner=owner or _owner(), who=who, message=message, language=language)
         self.out, self.lock = bytearray(), threading.Lock()     # 24 kHz, 16 bit, one channel
         self.lines, self.reply, self.how = [], "", ""
         self.ready, self.over = threading.Event(), threading.Event()
@@ -266,7 +269,7 @@ class Ear:
 
 
 # ------------------------------------------------------------------ the order: "call mom and tell her I will be late"
-NAMES = ({"mother", "mom", "mum", "mummy", "mama", "amma", "ma"}, {"father", "dad", "daddy", "papa", "appa"})
+FAMILY = ({"mother", "mom", "mum", "mummy", "mama", "amma", "ma"}, {"father", "dad", "daddy", "papa", "appa"})
 BUSY, NOW = threading.Lock(), [None, None]           # NOW: the talk and the line of the running call
 MISSED = [False]                                     # TEXT_AFTER_PATCH: the last call did not bring the message to that person
 
@@ -314,7 +317,7 @@ def tell(who, say):
     import jarvis_power as POWER
     if POWER._guest():
         say("Sorry, only my owner can ask that."); return "talk: guest"
-    w = who.casefold(); names = next((g for g in NAMES if w in g), {w})
+    w = who.casefold(); names = next((g for g in FAMILY if w in g), {w})
     hit = [a for a in _answers() if not w or any(n in a["who"].casefold() for n in names)]
     if not hit:
         say(f"I have no answer from {who}." if w else "I have not called anyone for you yet."); return "talk: no answer kept"
@@ -335,7 +338,7 @@ def number(who):
     m = sys.modules.get("__main__")
     book = m.load_contacts() if hasattr(m, "load_contacts") else {}
     who = who.casefold().strip()
-    for n in [who] + [x for group in NAMES if who in group for x in sorted(group)]:
+    for n in [who] + [x for group in FAMILY if who in group for x in sorted(group)]:
         if n in book:
             return n, book[n]
     return who, None
@@ -404,7 +407,7 @@ def text_after(name, num, message, told):
     import jarvis_whatsapp
     msg = re.sub(r"^(?:to|that) ", "", " ".join(message.split()))
     try:
-        ok = jarvis_whatsapp.write(num, f"This is JARVIS, the AI assistant of {OWNER}. I called you just now. Message from {OWNER}: {msg[:1].upper() + msg[1:]}")
+        ok = jarvis_whatsapp.write(num, f"This is {NAMES.bot()}, the AI assistant of {_owner()}. I called you just now. Message from {_owner()}: {msg[:1].upper() + msg[1:]}")
     except Exception as e:
         _log("text after the call: " + repr(e)[:160]); ok = False
     _log("text after the call: " + str(ok))

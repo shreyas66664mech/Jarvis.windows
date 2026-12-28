@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S. for iPhone, iPad and Mac, the advanced part (version 1.11). Runs only on Apple devices.
+/* J.A.R.V.I.S. for iPhone, iPad and Mac, the advanced part (version 1.12). Runs only on Apple devices.
    1. YES OR NO: before a message or email leaves, JARVIS reads it to the owner and waits for yes or no.
       "Yes, but say ten minutes" changes the text and asks again. A guest cannot say yes.
    2. CAMERA: "what is in front of me?"   SCREEN (Mac): "what is on my screen?"

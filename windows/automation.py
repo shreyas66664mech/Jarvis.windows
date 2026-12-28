@@ -33,7 +33,17 @@ def _load(path, default):
 
 
 def _save(path, data):
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    """CHECK_1228: written beside it first, so a pulled drive never leaves half a file; a damaged old file is kept aside"""
+    path = Path(path)
+    try:
+        json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pass
+    except ValueError:
+        os.replace(path, path.with_name(path.stem + "_damaged" + path.suffix))
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 # ---------------- permission per computer ----------------

@@ -9,7 +9,7 @@ def check(name, got, want):
     ok = want(got) if callable(want) else got == want
     if not ok: bad += 1
     print("ok " if ok else "BAD", name, "" if ok else got)
-tmp = Path(tempfile.mkdtemp(dir=Path(__file__).resolve().parent)); M.HOME = tmp; M.DATA = tmp / "data"
+import atexit, shutil; tmp = Path(tempfile.mkdtemp(dir=Path(__file__).resolve().parent)); atexit.register(shutil.rmtree, tmp, True); M.HOME = tmp; M.DATA = tmp / "data"
 calls, answer = [], {"button": "Allow"}
 def fake(*a, timeout=30):
     calls.append(a); s = " ".join(a)
@@ -57,6 +57,19 @@ M.run = fake
 check("reminder", (M.do("reminder", {"text": "water", "when": "2027-02-28T18:05:00"})[0], calls[-1][-5:]), (True, ("water", "2027", "2", "28", "65100"))); check("reminder without time", M.do("reminder", {"text": "x"})[0], False)
 check("note is plain text", (M.do("note", "<b>hi</b>")[0], calls[-1][-1]), (True, "&lt;b&gt;hi&lt;/b&gt;")); check("url", (M.do("url", "https://example.com/a")[0], M.do("url", "file:///etc")[0], M.do("url", "javascript:x")[0]), (True, False, False))
 (tmp / "Documents").mkdir(); (tmp / "Documents" / "Physics notes.pdf").write_text("x"); (tmp / "Documents" / "physics.command").write_text("x")
+# the bar: only known fields, one window, hidden while JARVIS looks at the screen
+class Win:
+    made = []
+    def __init__(self, cmd, **k): Win.made.append(cmd)
+    def poll(self): return None
+M.subprocess.Popen = Win; bar = lambda: json.loads((M.DATA / "bar.json").read_text(encoding="utf-8"))
+check("bar opens", (M.do("bar", {"open": True, "mode": 1, "pet": "data:image/webp;base64,AAAA", "evil": "x"}), bar()["open"], bar()["steps"][0]["d"], len(Win.made), Win.made[0][:3]),
+      ((True, ""), True, {"open": True, "mode": 1, "pet": "data:image/webp;base64,AAAA"}, 1, ["osascript", "-l", "JavaScript"]))
+M.do("bar", {"pet": "https://example.com/x.png", "mode": 99, "line": "a" * 999}); check("bar takes no web picture", (bar()["steps"][1]["d"].keys() == {"mode", "line"}, bar()["steps"][1]["d"]["mode"], len(bar()["steps"][1]["d"]["line"])), (True, 3, 200))
+M.do("bar", {"card": {"kind": "HOW", "title": "Tea", "steps": [["Boil", "water"], "bad", ["a"]]}}); check("bar card", bar()["steps"][2]["d"], {"card": {"kind": "HOW", "title": "Tea", "steps": [["Boil", "water"]]}})
+seen = []; M.run = lambda *a, **k: (seen.append((a[0], bar()["hide"])), fake(*a))[1]; M.do("screen", ""); M.run = fake
+check("JARVIS does not see its own bar", (seen[0], bar()["hide"]), (("screencapture", True), False)); check("one window", len(Win.made), 1)
+M.do("bar", {"open": False}); check("bar closes", bar()["open"], False); check("bar needs fields", M.do("bar", "x")[0], False)
 check("open file", (M.do("file", "my physics notes")[1], calls[-1][:1] + calls[-1][1:2]), lambda r: r[0] == "Opening Physics notes.pdf." and r[1][1].endswith("notes.pdf"))
 check("programs only shown", (M.do("file", "physics.command"), calls[-1][1]), lambda r: "show it in Finder" in r[0][1] and r[1] == "-R"); check("no file", M.do("file", "banana")[0], False)
 check("screen", M.do("screen", ""), lambda r: r[0] and len(r) == 3 and r[2] == "eA==")
@@ -77,4 +90,4 @@ answer["button"] = "later"; check("no answer = not allowed", (ask("POST", "/do",
 answer["button"] = "Don't allow"; check("Don't allow is kept", (ask("POST", "/do", body=B)[1]["ok"], ask("GET", "/status")[1]["automation"]), (False, "blocked"))
 (M.DATA/"permission.json").unlink(); answer["button"] = "Allow"
 check("Allow works", ask("POST", "/do", body=B)[1], {"ok": True, "say": "Opening Notes."}); check("bad request", ask("POST", "/do", body="{oops")[0], 400)
-srv.shutdown(); import shutil; shutil.rmtree(tmp); print("PROBLEMS:", bad); sys.exit(1 if bad else 0)
+srv.shutdown(); print("PROBLEMS:", bad); sys.exit(1 if bad else 0)

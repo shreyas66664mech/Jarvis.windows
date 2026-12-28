@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><title>JARVIS bar test</title><style>body{margin:0;background:#777 linear-gradient(120deg,#345,#987);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font:12px sans-serif;color:#fff}div{position:relative;height:300px}canvas{width:100%;height:100%;outline:1px solid #0003}b{position:absolute;left:4px;bottom:4px}</style>
+<script src="../mac/bar_view.js"></script><script>
+// the clock is ours, so every moment can be looked at
+const ae = window.addEventListener.bind(window); window.addEventListener = (n, ...a) => n === "resize" ? 0 : ae(n, ...a);
+let T = 100; performance.now = () => T * 1000; const real = window.requestAnimationFrame; window.requestAnimationFrame = () => 1;
+const CARD = {kind: "Concept explanation", title: "Neural networks", steps: [["Input layer", "Receives the data, like pixels."], ["Hidden layers", "Find patterns with weights."], ["Output layer", "Gives the final answer."]]};
+const KN = {kind: "ANSWER", title: "ಕಪ್ಪು ಕುಳಿ", steps: [["", "ಕಪ್ಪು ಕುಳಿ ಎಂದರೆ ಗುರುತ್ವಾಕರ್ಷಣೆ ತುಂಬಾ ಬಲವಾಗಿರುವ ಜಾಗ."], ["", "ಅಲ್ಲಿಂದ ಬೆಳಕು ಕೂಡ ಹೊರಗೆ ಬರಲು ಸಾಧ್ಯವಿಲ್ಲ."]]};
+const run = (name, steps, at) => { const d = document.createElement("div"); d.innerHTML = "<canvas></canvas><b>" + name + "</b>"; document.body.appendChild(d); T = 100; const v = JarvisBar(d.firstChild, {top: 8}); let i = 0;
+  for (let k = 0; k <= at * 50; k++) { T = 100 + k / 50; while (i < steps.length && steps[i][0] <= k / 50) v.set(steps[i++][1]); v.at(T); } return v; };
+addEventListener("load", () => { const pet = "../pets/boy_happy.webp", i = new Image(); i.onload = () => { const O = [0, {open: true, mode: 1}], talk = [2, {mode: 3, line: "x", say: true, secs: 6}];
+  const all = [["ring .35", [O], .35], ["dive .6", [O], .6], ["fly 1.1", [O], 1.1], ["open 1.55", [O], 1.55], ["listen", [O], 2.4], ["heard", [O, [2, {line: "what is a neural network", mine: true, mode: 2}]], 2.6], ["card", [O, talk, [2.5, {card: CARD}]], 6], ["kannada", [O, talk, [2.5, {card: KN}]], 6], ["small again", [O, talk, [2.5, {card: CARD}], [5, {mode: 0, said: true}]], 11], ["pill", [O], 23], ["back .5", [O, [3, {open: false}]], 3.5], ["back 1.2", [O, [3, {open: false}]], 4.2]];
+  window.R = all.map(a => run(...a).info()); document.title = "done"; }; i.src = pet; });
+</script>

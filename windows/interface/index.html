@@ -70,7 +70,7 @@ li{list-style:none;font-size:14px;margin:6px 0}li::before{content:"";display:inl
   </div>
 
   <div class="p" id="t"><div class="in">
-    <div class="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Core operational and standing by, Shreyas. Environmental and system diagnostics check within nominal limits. Ready for input.</span></div></div>
+    <div class="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Core operational and standing by. Environmental and system diagnostics check within nominal limits. Ready for input.</span></div></div>
     <div class="row"><input id="typed" placeholder="Enter command or speak to J.A.R.V.I.S... [Enter]" autocomplete="off">
       <button id="mic" data-ic="mic"></button><button data-ic="clip"></button><button class="go" id="go" data-ic="send"></button></div>
   </div></div>
@@ -104,7 +104,7 @@ async function poll(){try{const s=await(await fetch(`/state?t=${T}`)).json();
   $("ramT").textContent=`${s.ram}% - ${s.ram_used} GB / ${s.ram_total} GB`;$("ramB").style.width=s.ram+"%";
   $("diskT").textContent=`${s.disk}% - ${s.disk_free} TB AVAILABLE`;$("diskB").style.width=s.disk+"%";
   $("stat").textContent="SYSTEM ACTIVE // "+s.status;
-  if(s.jarvis)$("msg").textContent=s.jarvis;$("you").textContent=s.you?"SHREYAS: "+s.you:""}catch{}}
+  if(s.jarvis)$("msg").textContent=s.jarvis;$("you").textContent=s.you?(s.owner||"Boss").toUpperCase()+": "+s.you/*NAMES_PATCH*/:""}catch{}}
 poll();setInterval(poll,600);
 
 // commands

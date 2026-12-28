@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S. for iPhone, iPad and Mac (version 1.11).
+/* J.A.R.V.I.S. for iPhone, iPad and Mac (version 1.12).
    Loaded on every device, but it does nothing unless the page runs on an Apple device.
    - iPhone / iPad: works as a Home Screen app. Opens apps with Apple's own links; Apple shows its own "Open?" question.
    - Mac: the same, and with the JARVIS Mac helper (mac/jarvis_mac.py) it also controls the Mac.

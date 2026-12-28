@@ -93,6 +93,7 @@ const EXPR = ["happy", "curious", "sleepy", "excited", "angry", "surprised", "th
 const MOTION = {happy: "float", curious: "tilt", sleepy: "sleep", excited: "bounce", angry: "shake", surprised: "pop", thinking: "sway", confident: "proud"};
 const FX = {sleepy: ["z", "Z", "z"], excited: ["✦", "★", "✧"], angry: ["⚡", "💢"], surprised: ["!", "!!"], thinking: ["⚙", "…"], curious: ["?"], happy: ["♪", "♥"], confident: ["✦"]};
 const TIPS = {happy: "Hi! Say “Hey JARVIS”", curious: "Listening…", sleepy: "Zzz… tap to wake me", excited: "Done!", angry: "Not my owner!", surprised: "Yes?", thinking: "Thinking…", confident: "I've got this."};
+addEventListener("message", e => { if (e.data && typeof e.data.bot === "string") TIPS.happy = `Hi! Say “Hey ${e.data.bot}”`; });   // NAMES_PATCH
 const A = document.getElementById("a"), B = document.getElementById("b"), fx = document.getElementById("fx"), tip = document.getElementById("tip");
 const src = e => `pets/${who}_${e}.webp`;
 EXPR.forEach(e => { const i = new Image(); i.src = src(e); });          // preload all 8 frames

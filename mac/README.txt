@@ -1,4 +1,4 @@
-J.A.R.V.I.S. for Mac, version 1.11
+J.A.R.V.I.S. for Mac, version 1.12
 ==================================
 1. Unzip this folder and keep the files together.
 2. Double-click  Start JARVIS for Mac.command
@@ -12,5 +12,7 @@ J.A.R.V.I.S. for Mac, version 1.11
    "what is on my screen?", "open my physics file", "tell Mom I am late".
    Before JARVIS sends a message or an email it reads it to you: say yes or no.
 Some actions make macOS ask once more (for example System Events or Screen Recording): allow them.
+"Hey Jarvis" opens a small bar at the top of the screen, over all apps. When JARVIS explains
+something the bar grows into a card. Say "go" to close it. Clicks go through it.
 Close the black window to stop JARVIS from controlling the Mac.
 Nothing is sent to anyone except your question, which goes to Google Gemini.

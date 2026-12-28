@@ -28,17 +28,44 @@ import jarvis_agent as AGENT  # AGENT_PATCH: tasks with several steps
 import jarvis_power as POWER  # POWER_PATCH: windows by name, undo, weather, news, research, routines
 import jarvis_call as CALL  # CALL_PATCH: "call me when it's finished"
 import jarvis_router as ROUTER  # ROUTER_PATCH: five agents and the traffic control
+import jarvis_names as NAMES  # NAMES_PATCH: the names of the owner and of JARVIS
+import jarvis_connect as CONNECT  # NAMES_PATCH: the code that connects the phone
 _multi_before_power = AGENT.multi
-AGENT.multi = lambda text: not CALL.wants(text) and not ROUTER.wants(text) and not POWER.wants(text) and _multi_before_power(text)
+AGENT.multi = lambda text: not NAMES.match(text) and not CALL.wants(text) and not ROUTER.wants(text) and not POWER.wants(text) and _multi_before_power(text)
 
 
 def follow_open(text, say=None):
     """AGENT_PATCH: a risky button that was refused must not be tried again in another way."""
     try:
-        return (CALL.handle(text, say) or ROUTER.handle(text, say) or POWER.handle(text, say) or _follow_open(text, say)          # POWER_PATCH
+        return (name_or_phone(NAMES.match(text), say) or CALL.handle(text, say) or ROUTER.handle(text, say) or POWER.handle(text, say) or _follow_open(text, say)          # POWER_PATCH
                 or ROUTER.offline(text, say))                          # ROUTER_PATCH: no internet: what the laptop can do alone
     except AGENT.SCREEN.Refused as why:
         return "refused " + str(why)
+
+
+def name_or_phone(got, say=None):
+    """NAMES_PATCH: got = (action, target): my_name, your_name, connect_phone. Only for the owner."""
+    if not got:
+        return None
+    say, (action, target) = say or speak, got
+    if _is_guest():
+        say("Sorry, only my owner can change that."); return action + ": guest"
+    if action == "connect_phone":
+        if CALL.RUN["remote"]:
+            say("Please ask me that at the laptop. The code is shown on its screen."); return "connect: at the laptop only"
+        say(CONNECT.show()[1]); return "connect: asked"
+    if action == "forget_phone":                                   # OWNERLINK_V1: the phone is lost. Only the owner's own voice at the laptop can do this.
+        if CALL.RUN["remote"] or OWNER["print"] is None:
+            say("I can only do that when I hear my owner's voice at the laptop." if CALL.RUN["remote"] else "I don't know my owner's voice yet, so I can't do that. Say learn my voice first."); return "forget: refused"
+        if not CONNECT.owned():
+            say("No phone is connected."); return "forget: none"
+        if not ask_yes_no(CLIENT, "Shall I forget your phone? Then the next phone that scans my code is my owner. Say yes or no.") or not owner_ok():
+            say("Okay, I keep your phone."); return "forget: kept"
+        CONNECT.forget(); say("I forgot your phone. Say connect my phone when you have the new one."); return "forget: done"
+    ok, text = NAMES.change(owner_name=target) if action == "my_name" else NAMES.change(assistant=target)
+    if _BRIDGE[0]:
+        _BRIDGE[0].update_state(message=text)
+    say(text); return f"{action}: {ok}"
 
 
 import automation as AUTO  # AUTOMATION_PATCH
@@ -141,7 +168,7 @@ KEYS = {
 
 PROMPT = """
 You are JARVIS, an intelligent personal voice assistant.
-Your version is JARVIS 1.11 for Windows PC (Android app 1.11). If asked your version, say 1.11.
+Your version is JARVIS 1.12 for Windows PC (Android app 1.12). If asked your version, say 1.12.
 
 You must understand spoken English, Kannada, Kannada mixed with
 English, Hindi, Tamil, Telugu, Malayalam and other Indian languages.
@@ -164,7 +191,10 @@ answer:
 Answer normal questions, maths, time, date and general knowledge.
 
 google:
-Search Google for information.
+Open a Google search page in the browser. Only when the user wants to see search results
+(for example "google it", "search the web for cheap laptops", "look it up on Google").
+A question or a wish to understand something ("what is a black hole", "who was Newton",
+"how does rain form", "tell me about Mysore") is answer, never google: explain it yourself in 2 to 4 sentences.
 target = search words.
 
 youtube:
@@ -278,6 +308,22 @@ Optional "days": daily, weekdays, weekends, or day names like "mon,wed,fri".
 
 briefing:
 Give the daily briefing ("good morning", "briefing", "what's my day like", "what's up today").
+
+my_name:
+The owner tells you how to call the OWNER from now on, in any wording ("call me Ravi", "I am Ravi, not Boss", "use the name Ravi for me").
+NOT a wish for a phone call ("call me", "call me back", "call me when it is done"). target = only the name. reply = "".
+
+your_name:
+The owner gives YOU another name, in any wording ("your name is Ultron now", "I want to call you Friday", "be Jarvis again").
+Asking what your name is, is answer. target = only the name. reply = "".
+
+connect_phone:
+The owner wants to link or pair the owner's own phone with this computer, or to see the code to scan ("connect my phone", "show the code",
+"I got a new phone, link it"). NOT Bluetooth, NOT Phone Link, NOT calling. reply = "".
+
+forget_phone:
+The owner's phone is lost, stolen, sold or reset, or the owner wants to undo the connection of the phone with this computer, in any wording
+("I lost my phone", "forget my phone", "disconnect my old phone from you"). NOT ending a call, NOT ringing or finding the phone. reply = "".
 
 stop:
 Stop JARVIS.
@@ -782,6 +828,7 @@ def gemini_voice(text):
 
 def speak(text, lang="en-IN", english=""):
     """Speak, and stop at once if the owner starts talking (BARGE_IN_PATCH)."""
+    text = NAMES.say(text)                         # NAMES_PATCH
     if CALL.spoken(text):                          # CALL_PATCH: the owner is on the phone, the answer goes there
         return
     if _BARGE["pending"]:
@@ -792,10 +839,12 @@ def speak(text, lang="en-IN", english=""):
         watch = threading.Thread(target=_barge_watch, args=(done,), daemon=True)
         watch.start()
     VOICE_VIZ["speaking"] = True                           # VOICE_RING_PATCH
+    BAR.say(text)                                          # BAR_V112
     try:
         _speak_now(text, lang, english)
     finally:
         VOICE_VIZ["speaking"] = False
+        BAR.said()                                         # BAR_V112
         done.set()
         if watch:
             watch.join(timeout=1)
@@ -949,6 +998,7 @@ def find_contact(name, contacts):
 # MICROPHONE
 # ============================================================
 
+import jarvis_bar_show as BAR                              # BAR_V112
 VOICE_VIZ = {"mic": 0.0, "t": 0.0, "speaking": False}   # VOICE_RING_PATCH: for the dashboard ring
 
 
@@ -964,7 +1014,12 @@ def loud(frame):
 
 def wait_for_wake(wake, commands, stop_event):
     log_error("DIAG: wake listener entered")
-    print("\nSay 'Hey Jarvis'...")
+    print(f"\nSay 'Hey {NAMES.bot()}'...")
+    try:
+        wake.reset()                                       # NAMES_PATCH: the last "Hey Jarvis" was still in its memory and opened the bar again after "go"
+    except Exception as error:
+        log_error("DIAG: wake reset: " + repr(error))
+    ear = NAMES.Ear(lambda: LOCAL_STT["model"], wake)      # NAMES_PATCH: hears "hey <another name>"; asleep while the name is JARVIS
 
     levels = deque(maxlen=50)
     wake_check_count = 0
@@ -995,6 +1050,10 @@ def wait_for_wake(wake, commands, stop_event):
             wake_score = max(scores.values())
             wake_check_count += 1
 
+            if ear.hear(frame, levels[-1]):                # NAMES_PATCH
+                log_error("DIAG: wake detected by the new name; " + ear.why)
+                return ("wake", float(np.median(levels)))
+
             if wake_check_count % 100 == 0:
                 log_error(
                     f"DIAG: wake score={wake_score:.4f}, "
@@ -1016,6 +1075,7 @@ def wait_for_speech(noise, commands, stop_event):
     # SPEECH_FILTER_PATCH: adaptive noise level + ignore short noises
     winsound.Beep(1000, 150)
     levels = deque([max(40.0, noise)] * 10, maxlen=60)
+    own = 0
 
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16") as mic:
         while True:
@@ -1024,12 +1084,22 @@ def wait_for_speech(noise, commands, stop_event):
             while True:
                 if stop_event.is_set():
                     return ("stop", None)
+                if BAR.tired():
+                    return ("quiet", None)                 # BAR_V112: nobody talked for 3 minutes
                 try:
                     return ("typed", commands.get_nowait())
                 except queue.Empty:
                     pass
 
                 frame = mic.read(1280)[0][:, 0].copy()
+                if _BARGE["pending"]:                          # CHECK_1228: the owner talked over a message
+                    return ("wake", float(np.median(levels)))
+                if VOICE_VIZ["speaking"]:                      # CHECK_1228: that is JARVIS himself (a message from the background)
+                    before.clear(); loud_count = 0; own = 6
+                    continue
+                if own > 0:
+                    own -= 1
+                    continue
                 before.append(frame)
                 lv = loud(frame)
                 limit = max(200.0, float(np.median(levels)) * 3.0)
@@ -1136,7 +1206,7 @@ def _stt_worker():
                     _stt_take(rec.FinalResult())
                     words = LOCAL_STT["words"]
                     if words:
-                        LOCAL_STT["text"] = " ".join(w.get("word", "") for w in words).strip()
+                        LOCAL_STT["text"] = NAMES.norm(" ".join(w.get("word", "") for w in words).strip())      # NAMES_PATCH
                         LOCAL_STT["conf"] = sum(float(w.get("conf", 0)) for w in words) / len(words)
                 value.set()
         except Exception as error:
@@ -1335,8 +1405,7 @@ def daily_briefing(bridge):
     today = datetime.date.today().isoformat()
     if bridge.guest or MEM.get("last_briefing") == today:
         return
-    MEM.put("last_briefing", today)
-    bridge.show_dashboard()
+    MEM.put("last_briefing", today)                        # BAR_V112: the bar shows it, not the dashboard
     text = PRO.briefing_text(reminders=list_reminders())
     bridge.update_state(message=text, status="SYSTEM ACTIVE // BRIEFING")
     speak(text)
@@ -1444,7 +1513,7 @@ def set_d3(bridge, on, heard=""):
     except Exception:
         p = {}
     p["d3"] = on
-    (BASE / "permissions.json").write_text(json.dumps(p, indent=2), encoding="utf-8")
+    AUTO._save(BASE / "permissions.json", p)
     msg = "3D view on." if on else "Flat view on."
     bridge.update_state(user=heard, message=msg, status="SYSTEM ACTIVE // LISTENING")
     speak(msg)
@@ -1788,8 +1857,8 @@ def owner_face_check(bridge):
                 _auth_set("face")
                 if not AUTH["greeted"]:
                     AUTH["greeted"] = True
-                    bridge.update_state(message="Owner verified by face. Welcome back, Shreyas.")
-                    speak("Welcome back, Shreyas.", "en-IN")
+                    bridge.update_state(message=f"Owner verified by face. Welcome back, {NAMES.owner()}.")
+                    speak(f"Welcome back, {NAMES.owner()}.", "en-IN")
                 return
             time.sleep(1.0)
         if AUTH["state"] == "pending":
@@ -1843,7 +1912,7 @@ def face_command(text, bridge):
     log_error(f"DIAG: face check (asked) score={score:.2f} ok={ok}")
     if ok:
         _auth_set("face")
-        speak("Yes. You are my owner, Shreyas.")
+        speak(f"Yes. You are my owner, {NAMES.owner()}.")
     else:
         speak("I can't see your face clearly right now. Your voice still works.")
     return True
@@ -2429,7 +2498,7 @@ def save_permission(name, value):
     except Exception:
         data = {}
     data[name] = bool(value)
-    PERMISSIONS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    AUTO._save(PERMISSIONS_FILE, data)
 
 
 NO_WORDS = re.compile(r"\b(no|nope|not|don'?t|do not|never|cancel|stop|wait|beda|nahi|nahin)\b")   # AGENT_PATCH
@@ -2655,6 +2724,11 @@ def do(client, cmd, contacts, noise):
         log_error("DIAG: memory log failed: " + repr(error))
 
     if action == "ignore":
+        return
+
+    if action in ("my_name", "your_name", "connect_phone", "forget_phone"):         # NAMES_PATCH: before "call me ..." can be taken for a phone call
+        log_error("DIAG: names -> " + str(name_or_phone((action, target))))
+        cmd["reply"] = _BRIDGE[0].last_message if _BRIDGE[0] and action != "connect_phone" else "Scan the code with your phone."
         return
 
     ROUTER.learn(action, reply)                                    # ROUTER_PATCH: for "save that"
@@ -3237,6 +3311,7 @@ def main():
     command_queue = queue.Queue()
     stop_event = threading.Event()
     bridge = JarvisBridge(command_queue, stop_event)
+    CONNECT.start(bridge, lambda t: speak(t), log_error)    # NAMES_PATCH
     bridge._viz = VOICE_VIZ                                # VOICE_RING_PATCH
 
     runtime_matches = sorted(
@@ -3283,16 +3358,21 @@ def main():
             client = genai.Client(api_key=api_key(),                       # FAST_TIMEOUT_PATCH: never wait long
                                   http_options=types.HttpOptions(timeout=10000))   # FAST_TIMEOUT2_PATCH: 10 s is Google's minimum
             CLIENT = client
+            BAR.start(bridge, VOICE_VIZ, lambda p: ask(client, p, response_mime_type="application/json"), log_error)      # BAR_V112
             start_reminder_thread(reminder_due, log=log_error)
             POWER.start()                                          # POWER_PATCH: daily routines
             CALL.start(bridge)                                     # CALL_PATCH: the line to the phone
-            ask_automation_permission(client, bridge)
+            try:
+                ask_automation_permission(client, bridge)
+            except sd.PortAudioError as error:                     # CHECK_1228: no microphone yet: it is asked at the next start
+                bridge.perm_card = False
+                log_error("DIAG: automation question without a microphone: " + str(error))
             start_memory_and_watcher(client, bridge)
             daily_briefing(bridge)
             bridge._hand = HAND
             HAND.on_show = lambda: stop_alarm() if ALARM["on"] else bridge.show_dashboard()
             bridge._on_alarm_stop = stop_alarm
-            HAND.on_hide = bridge.hide_dashboard
+            HAND.on_hide = lambda: bridge.hide_dashboard()       # CHECK_1228: the one that also closes the ears
             HAND.on_screenshot = hand_screenshot
             bridge._on_file = lambda n, m, d: file_lesson(client, bridge, n, m, d)
             globals()["CLIENT"] = client
@@ -3329,6 +3409,7 @@ def main():
 
             def tracked_hide(*args):
                 dash_open.clear()
+                BAR.close_bar()                            # BAR_V112
                 return real_hide(*args)
 
             bridge.show_dashboard = tracked_show
@@ -3340,6 +3421,7 @@ def main():
                 )
                 return (
                     f"{prompt}\n"
+                    + NAMES.prompt_line() +                    # NAMES_PATCH
                     f"Time now: {now}\n"
                     + ("" if bridge.guest else
                        "SAVED NOTES (things the owner asked you to remember):\n" + (notes_text() or "none") + "\n")
@@ -3359,7 +3441,7 @@ def main():
             def process_typed(text):
                 cleaned = str(text or "")
                 trusted = cleaned.startswith("\x01")      # sent by one of the owner's workflows
-                cleaned = cleaned.lstrip("\x01").strip()
+                cleaned = NAMES.norm(cleaned.lstrip("\x01").strip())      # NAMES_PATCH
                 if not cleaned:
                     return
                 _low = cleaned.casefold().strip(" .!?")
@@ -3472,6 +3554,7 @@ def main():
                     "SYSTEM ACTIVE // LISTENING"
                 )
 
+            NAMES.start(log_error, lambda t: bridge.update_state(message=t))      # NAMES_PATCH
             _auth_set("guest" if bridge.guest else "pending")       # OWNER_AUTH_PATCH
             threading.Thread(target=owner_face_check, args=(bridge,), daemon=True).start()
             speak(
@@ -3484,7 +3567,7 @@ def main():
                 try:
                     if _BARGE["pending"]:                 # BARGE_IN_PATCH: owner talked over JARVIS
                         event, payload = "wake", noise_level[0]
-                    elif dash_open.is_set():
+                    elif dash_open.is_set() or BAR.is_open():      # BAR_V112
                         event, payload = wait_for_speech(
                             noise_level[0], command_queue, stop_event
                         )
@@ -3496,6 +3579,10 @@ def main():
                     if event == "stop":
                         break
 
+                    if event == "quiet":                       # BAR_V112
+                        bridge.hide_dashboard()
+                        continue
+
                     if event == "typed":
                         CALL.run(payload, process_typed)          # CALL_PATCH
                         continue
@@ -3503,7 +3590,8 @@ def main():
                     if event == "wake":
                         noise_level[0] = payload
                         noise = payload
-                        bridge.show_dashboard()
+                        if not dash_open.is_set():
+                            BAR.open_bar()                     # BAR_V112: the bar at the top, not the dashboard
                         bridge.update_state(
                             status="SYSTEM ACTIVE // LISTENING"
                         )
@@ -3512,6 +3600,8 @@ def main():
                         noise = noise_level[0]
                         audio = payload
 
+                    if event == "wake" and CALL.lost() and owner_ok():      # CHECK_1228: the phone is gone, the owner is here
+                        CALL.over_now()
                     if CALL.ears_closed() and not ALARM["on"]:             # CALL_EARS_PATCH: said to the phone, not to the room
                         log_error("DIAG: call: the room microphone is ignored during a call")
                         continue
@@ -3550,7 +3640,11 @@ def main():
                             say_not_owner()
                         continue
 
+                    BAR.touch()                                # BAR_V112
                     local_text = local_heard()
+                    if NAMES.about(local_text):                # NAMES_PATCH: the offline ears do not know new names; let Gemini hear the sound itself
+                        log_error("DIAG: names: this sentence is heard online")
+                        local_text = ""
                     quick = re.sub(r"^(hey )?jarvis ", "", local_text)
                     if local_text:
                         log_error("DIAG: local speech: " + local_text
@@ -3605,6 +3699,7 @@ def main():
 
                     heard = re.sub(r"\s*(respond to this|reply with the json object only)\.?\s*$", "",
                                    str(cmd.get("heard") or "").strip(), flags=re.I).strip()
+                    heard = cmd["heard"] = NAMES.norm(heard)   # NAMES_PATCH
                     if re.sub(r"[^a-z ]", "", heard.casefold()).strip() in {
                             "", "respond to this", "the user said", "silence", "noise",
                             "no speech", "inaudible", "unclear"}:
@@ -3798,7 +3893,17 @@ def main():
                         sd._initialize()
                     except Exception:
                         log_error(traceback.format_exc())
-                    time.sleep(2)
+                    try:                                           # CHECK_1228: typed orders and orders from the phone need no microphone
+                        payload = command_queue.get(timeout=2)
+                    except queue.Empty:
+                        continue
+                    try:
+                        CALL.run(payload, process_typed)
+                    except KeyboardInterrupt:
+                        stop_event.set()
+                        break
+                    except Exception:
+                        log_error(traceback.format_exc())
                     continue
 
                 except Exception as error:

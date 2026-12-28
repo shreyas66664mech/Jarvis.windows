@@ -145,7 +145,7 @@ html.guest #guestTag{display:block}
   <div class="hside" id="hl"><div class="stripes"></div></div>
   <div id="hd">
     <div class="plate"><h1>J.A.R.V.I.S. // SR-OS</h1>
-      <div class="sub">PERSONAL AI COMPANION SYSTEM v4.2 // USER: SHREYAS R</div></div>
+      <div class="sub">PERSONAL AI COMPANION SYSTEM v4.2 // USER: <span id="userTag">OWNER</span></div></div>
     <div class="line">SYSTEM: <b id="online">ONLINE</b> // <span id="clock">--:--:--</span> // COGNITIVE SYNC: <b id="sync">98.4%</b></div>
   </div>
   <div class="hside" id="hr"><div class="stripes"></div></div>
@@ -211,7 +211,7 @@ html.guest #guestTag{display:block}
     <div class="wave"><canvas id="bwave"></canvas></div>
     <div id="console">
       <div class="title">COMMAND CONSOLE // <span id="stat">LISTENING...</span></div>
-      <div class="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Core operational and standing by, Shreyas. Ready for input.</span></div></div>
+      <div class="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Core operational and standing by. Ready for input.</span></div></div>
       <div class="row">
         <input id="typed" placeholder="Type a command for J.A.R.V.I.S. and press Enter..." autocomplete="off">
         <button class="btn send" id="go">SEND</button>
@@ -413,7 +413,8 @@ async function poll(){
     if (window.ModesUI) ModesUI.update(s);
     if (window.StudyBoard) StudyBoard.update(s);  /* STUDY_MODE_PATCH */
     if (window.ExtrasUI) ExtrasUI.update(s);
-    $("you").textContent = s.you ? (s.guest ? "GUEST: " : "SHREYAS: ") + s.you : "";
+    if (window.SettingsUI) SettingsUI.update(s);  /* NAMES_PATCH */
+    $("you").textContent = s.you ? (s.guest ? "GUEST: " : ((window.NAMES && NAMES.owner) || "YOU").toUpperCase() + ": ") + s.you : "";
     $("online").textContent = /STOP/i.test(status) ? "OFFLINE" : "ONLINE";
   }catch(e){ $("stat").textContent = "BRIDGE CONNECTION ERROR"; }
 }
@@ -441,7 +442,7 @@ function note(text){ notes++; $("ncount").textContent=notes; $("note").textConte
 $("bDiag").onclick=()=>{ note("Diagnostics complete: all systems nominal."); $("msg").textContent="Diagnostics complete. Core stable, propulsion online, HUD active."; };
 $("bHover").onclick=e=>{ hover=!hover; e.target.classList.toggle("on",hover); note(hover?"Hover mode engaged.":"Hover mode off."); petMsg(); };
 $("bSync").onclick=()=>{ spinBoost=4; petMsg(); setTimeout(()=>{ spinBoost=0; petMsg(); },1500); note("System sync complete."); };
-$("bVoice").onclick=()=>{ $("msg").textContent="Voice link is open. Say \"Hey JARVIS\" to speak."; };
+$("bVoice").onclick=()=>{ $("msg").textContent="Voice link is open. Say \"Hey " + (window.NAMES ? NAMES.bot : "JARVIS") + "\" to speak."; };
 </script>
 <script src="study_board.js?v=20261224_174755"></script><!-- VOICE_ONLY_MODES_PATCH -->
 <script src="hand_ui.js?v=20261225_speed1"></script><!-- HAND_MODE_PATCH -->
@@ -451,6 +452,7 @@ $("bVoice").onclick=()=>{ $("msg").textContent="Voice link is open. Say \"Hey JA
 <script src="pet_choice_pc.js?v=20261225_pet2"></script>
 <script src="voice_ring.js?v=20261225_ring1"></script><!-- VOICE_RING_PATCH -->
 <script src="auth_ui.js?v=20261225_auth1"></script><!-- OWNER_AUTH_PATCH -->
-<script src="dash_polish.js?v=20261225_polish1"></script><!-- DASH_POLISH_PATCH --><!-- ROBOT_PETS_PATCH -->
+<script src="settings_ui.js?v=20261228_names2"></script><!-- NAMES_PATCH -->
+<script src="dash_polish.js?v=20261228_names2"></script><!-- DASH_POLISH_PATCH --><!-- ROBOT_PETS_PATCH -->
 </body>
 </html>

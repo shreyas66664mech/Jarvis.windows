@@ -8,16 +8,18 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 
 | Get it | Version | Size | Link |
 |---|---|---|---|
-| 💻 **Windows PC** (controls the whole computer) | **1.11** | 875 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.11/JARVIS_PC_v1.11.zip) |
-| 📱 **Android app** | **1.11** | 130 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) |
-| 🍎 **iPhone and iPad** | **1.11** | — | [Open in Safari](https://shreyas66664mech.github.io/Jarvis.windows/), then *Add to Home Screen* |
-| 🖥️ **Mac and MacBook** | **1.11** | small | [**⬇ Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) + the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in Chrome |
-| 🌐 **Website** (no install, for a computer) | **1.11** | — | [Open the website](https://shreyas66664mech.github.io/Jarvis.windows/) |
+| 💻 **Windows PC** (controls the whole computer) | **1.12** | 884 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.12/JARVIS_PC_v1.12.zip) |
+| 📱 **Android app** | **1.12** | 130 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) |
+| 🍎 **iPhone and iPad** | **1.12** | — | [Open in Safari](https://shreyas66664mech.github.io/Jarvis.windows/), then *Add to Home Screen* |
+| 🖥️ **Mac and MacBook** | **1.12** | small | [**⬇ Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) + the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in Chrome |
+| 🌐 **Website** (no install, for a computer) | **1.12** | — | [Open the website](https://shreyas66664mech.github.io/Jarvis.windows/) |
 
 ---
 
 ## What it can do
 - **Controls the computer by voice:** opens apps, websites, folders and files, clicks what you name, copies and moves files, types, searches, downloads.
+- **"Hey Jarvis" opens only a small bar** at the top of the screen, on Windows, Android and Mac: the robot jumps through a circle of light, three lines fly up and the bar opens. When JARVIS explains something, the bar grows into a picture card with the steps. "Go" closes it. "Open the dashboard" still shows the big screen. On iPhone and iPad the bar is inside the JARVIS page, because Apple allows no layer over other apps; on a Mac it needs the Mac helper and automation mode.
+- **Your own names:** the small settings icon at the top right of the dashboard holds what JARVIS calls you and what you call JARVIS. Name it Ultron and say "Hey Ultron". "Hey Jarvis" always works too. On iPhone and iPad only "Hey Jarvis" wakes it.
 - **Works on the screen step by step,** with a mouse arrow you can see. "Stop" ends it.
 - **Understands by meaning,** not only fixed sentences, in English and Kannada.
 - **Calls people for you:** "Call my mother and tell her I will come late." JARVIS calls her on WhatsApp, says it is an AI assistant, gives your message, listens, and calls your phone with the answer. If she does not pick up or cuts the call, it sends her your message on WhatsApp.
@@ -30,11 +32,11 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 - **Study mode, hand gestures, eye care, reminders, reading aloud,** YouTube with ad skip, and a desktop robot.
 
 **What the phone and calling features need**
-- The [Android app](https://github.com/shreyas66664mech/JARVIS.siri), linked once over a USB cable with `pair_phone.py` (it needs `adb` in `android_tools/platform-tools`, next to the inner JARVIS folder).
+- The [Android app](https://github.com/shreyas66664mech/JARVIS.siri), connected once by scanning a code (see [Connect the phone and the laptop](#connect-the-phone-and-the-laptop)).
 - WhatsApp Desktop, signed in, and [VB-CABLE](https://vb-audio.com/Cable/) from its own website.
-- Your name in a file `owner_name.txt` in the inner JARVIS folder, so JARVIS can say whose assistant it is.
+- Your name in the settings box, so JARVIS can say whose assistant it is.
 
-This has been used on one laptop and one phone so far. Please tell people that an AI assistant may call or text them. The ideas for some of these features came from [Mark LVIII](https://github.com/FatihMakes/Mark-LVIII); the code here is JARVIS's own.
+This has been used on one laptop and one phone so far. Please tell people that an AI assistant may call or text them. The ideas for some of these features came from [Mark LVIII](https://github.com/FatihMakes/Mark-LVIII); the code here is JARVIS's own. The Android app reads the connect code with [ZXing](https://github.com/zxing/zxing) core 3.5.3 (Apache License 2.0).
 
 ---
 
@@ -47,8 +49,8 @@ JARVIS's brain is Google Gemini. Every user needs their **own free key**.
 ---
 
 ## 💻 Install on a Windows PC (Windows 10 or 11)
-1. Click [**Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.11/JARVIS_PC_v1.11.zip) and wait for the 875 MB file.
-2. Right-click `JARVIS_PC_v1.11.zip` → **Extract All…** → **Extract**. Any folder works, even a pen drive.
+1. Click [**Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.12/JARVIS_PC_v1.12.zip) and wait for the 884 MB file.
+2. Right-click `JARVIS_PC_v1.12.zip` → **Extract All…** → **Extract**. Any folder works, even a pen drive.
 3. Open the new `JARVIS` folder and double-click **`START JARVIS.exe`**.
    - If Windows shows *"Windows protected your PC"*: click **More info** → **Run anyway**. (This appears for any new app that isn't from a big company.)
 4. The first time, paste your **Gemini key** when JARVIS asks.
@@ -60,11 +62,22 @@ JARVIS's brain is Google Gemini. Every user needs their **own free key**.
 
 Nothing else to install: Python and everything JARVIS needs are already inside the folder.
 
+### Connect the phone and the laptop
+1. Phone: open JARVIS, tap the settings icon, then **Connect laptop**. Android asks for your fingerprint or PIN first.
+2. Laptop: say "Hey Jarvis, connect my phone", or press the settings icon in the dashboard, then **Connect phone**.
+3. Scan the code on the laptop's screen. Now each one can call the other.
+
+**The first phone becomes the owner.** Each code works for one phone, once, for 2 minutes. If another phone scans a later code, your phone asks you first: **Allow** or **Refuse**. No answer means no.
+
+If JARVIS is on a pen drive, the phone stays connected on every computer. When JARVIS starts on a computer it does not know, your phone asks you too, so somebody who finds the drive cannot simply start it. This needs internet. Anyone who holds the drive can still read the files on it, so take care of it.
+
+Lost your phone? Say "forget my phone" to the laptop. It works only with the owner's saved voice.
+
 ---
 
 ## 📱 Install on an Android phone
 The Android app has its own page: [JARVIS.siri](https://github.com/shreyas66664mech/JARVIS.siri).
-1. On the phone, open this page and tap [**Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) (version 1.11, 130 MB).
+1. On the phone, open this page and tap [**Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) (version 1.12, 130 MB).
 2. Open the downloaded **JARVIS.apk** (from the notification or the *Downloads* app).
 3. If the phone says *"For your security, your phone is not allowed to install unknown apps"*: tap **Settings** → turn on **Allow from this source** → go back.
 4. Tap **Install**. On the home screen, the app is called **Assistant**. Open it.
@@ -171,8 +184,8 @@ Modes (guest, study, hand, eye care…) are changed **only by the owner's voice*
 | It doesn't obey me | Record your voice again (PC: `Record My Voice.bat`; web: "learn my voice"). |
 
 ## For developers
-- `windows/`: source of the PC version, 1.11.
-- Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`, `apple.js` and `apple_plus.js` (iPhone, iPad, Mac).
+- `windows/`: source of the PC version, 1.12.
+- Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`, `jarvis_names.js`, `apple.js`, `apple_plus.js` and `apple_bar.js` (iPhone, iPad, Mac).
 - `mac/`: source of the Mac helper. `tests/`: its tests, which also run on a Mac at GitHub.
 - PC automation from the website: run `windows/Start Website Bridge.bat` (listens only on this computer, 127.0.0.1:8770), then say *"automation mode on"*.
 

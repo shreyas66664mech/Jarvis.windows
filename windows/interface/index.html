@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S.</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--c:#37d6f2;--c2:#1d8fa8;--red:#ff3b3b;--ink:#d9f7ff;--dim:#7fb6c4}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;color:var(--ink);font:600 15px/1.35 Rajdhani,"Segoe UI",sans-serif;
+  background:radial-gradient(ellipse at 50% 48%,#2b0a13 0,#07111d 46%,#030a12 82%)}
+.grid{position:fixed;inset:0;background-image:linear-gradient(rgba(55,214,242,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(55,214,242,.07) 1px,transparent 1px);background-size:46px 46px}
+#app{position:fixed;inset:0;display:grid;gap:14px 18px;padding:0 22px 16px;grid-template-columns:25% 1fr 25%;grid-template-rows:56px 1fr 150px;
+  grid-template-areas:"h h h" "l c r" "l t r"}
+header{grid-area:h;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(55,214,242,.35);font-size:20px;letter-spacing:.5px}
+.pill{border:1px solid var(--c);border-radius:20px;padding:1px 12px;font-size:12px;color:var(--c);letter-spacing:1px}
+.icons{margin-left:auto;display:flex;gap:18px}.icons svg{width:22px;height:22px;color:var(--c)}
+.p{position:relative;filter:drop-shadow(0 0 6px rgba(55,214,242,.35));min-height:0}
+.p::before{content:"";position:absolute;inset:0;background:var(--c2);clip-path:polygon(0 14px,14px 0,calc(100% - 30px) 0,100% 30px,100% 100%,30px 100%,0 calc(100% - 14px))}
+.in{position:relative;margin:1.5px;padding:14px;height:calc(100% - 3px);background:linear-gradient(#0a2236,#06141f);
+  clip-path:polygon(0 13px,13px 0,calc(100% - 29px) 0,100% 29px,100% 100%,29px 100%,0 calc(100% - 13px))}
+h3{margin:0 0 10px;font-size:17px;font-weight:700;letter-spacing:.5px}
+#l{grid-area:l}#r{grid-area:r;display:flex;flex-direction:column;gap:14px}#r .p:nth-child(2){flex:1}
+.m{border:1px solid var(--c2);border-radius:4px;padding:6px 10px 8px;margin-bottom:9px;font-size:13px;background:rgba(3,16,24,.6)}
+.bar{height:9px;margin-top:6px;border:1px solid var(--c2);background:#031018}
+.bar i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#1aa3bf,#4be3ff);transition:width .6s}
+.seg i{-webkit-mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 10px);mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 10px)}
+.m svg{width:100%;height:30px;margin-top:2px}
+#c{grid-area:c;position:relative;min-height:0}#c canvas{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;left:0;right:0;bottom:4px;text-align:center}
+#title b{display:block;font-size:34px;letter-spacing:3px}#title span{font-size:13px;color:var(--dim);letter-spacing:1px}
+#time{font-size:40px;font-weight:700;line-height:1}#date{font-size:12px;color:var(--dim);margin:4px 0 10px}
+.wx{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}.wx svg{position:absolute;right:22px;top:20px;width:38px;height:38px;color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{background:rgba(3,16,24,.7);border:1px solid var(--c2);border-radius:6px;color:var(--ink);font:600 12px Rajdhani,sans-serif;padding:8px 2px;cursor:pointer;letter-spacing:.5px}
+.tile:hover{border-color:var(--c);box-shadow:0 0 10px rgba(55,214,242,.5)}.tile svg{width:26px;height:26px;display:block;margin:0 auto 4px;color:var(--c)}
+li{list-style:none;font-size:14px;margin:6px 0}li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:10px}ul{margin:0;padding:0}
+#t{grid-area:t}.chat{font-size:14px;line-height:1.4;min-height:44px}.chat b{color:var(--c)}#you{color:var(--dim)}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;border:1px solid var(--c2);border-radius:6px;padding:4px 6px;background:rgba(3,16,24,.7)}
+.row input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:600 14px Rajdhani,sans-serif;padding:6px}
+.row button{background:none;border:0;color:var(--dim);cursor:pointer;width:30px;height:30px;padding:3px}.row button svg{width:100%;height:100%}
+.row .go{background:var(--c);color:#04202c;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div id="app">
+  <header>J.A.R.V.I.S. // CORE OS v6.2 <span class="pill">ACTIVE</span>
+    <div class="icons" id="icons"></div></header>
+
+  <div class="p" id="l"><div class="in"><h3>SYSTEM DIAGNOSTICS</h3>
+    <div class="m">CPU UTILIZATION // <span id="cpuT">--</span><div class="bar"><i id="cpuB"></i></div></div>
+    <div class="m">RAM // <span id="ramT">--</span><div class="bar"><i id="ramB"></i></div></div>
+    <div class="m">GPU // <span id="gpuT">26%</span> - 46°C // ACTIVE<svg viewBox="0 0 280 30" preserveAspectRatio="none"><polyline id="gpuL" fill="none" stroke="#37d6f2" stroke-width="2"/></svg></div>
+    <div class="m">STORAGE // <span id="diskT">--</span><div class="bar seg"><i id="diskB"></i></div></div>
+    <div class="m">NETWORK // 920 Mbps // PING 6ms<svg viewBox="0 0 280 30" preserveAspectRatio="none"><polyline id="netL" fill="none" stroke="#37d6f2" stroke-width="2"/></svg></div>
+    <div class="m">NEURAL CORE LOAD // <span id="nnT">14%</span> - OPTIMAL<div class="bar"><i id="nnB" style="width:14%"></i></div></div>
+  </div></div>
+
+  <div id="c"><canvas id="cv"></canvas>
+    <div id="title"><b>J.A.R.V.I.S.</b><span id="stat">SYSTEM ACTIVE // LISTENING</span></div></div>
+
+  <div id="r">
+    <div class="p"><div class="in"><div id="time">--:--</div><div id="date"></div>
+      <div class="wx"><span id="wx">WEATHER // …</span></div><span id="cloud"></span></div></div>
+    <div class="p"><div class="in"><h3>QUICK ACCESS // PROTOCOLS</h3><div class="tiles" id="tiles"></div></div></div>
+    <div class="p"><div class="in"><h3>TACTICAL TASKS // SCHEDULE</h3>
+      <ul><li>Sync Core Repository // 11:45 AM</li><li>System Security Audit // 2:30 PM</li><li>Thermal Cycle Check // 5:15 PM</li></ul></div></div>
+  </div>
+
+  <div class="p" id="t"><div class="in">
+    <div class="chat"><div id="you"></div><div><b>J.A.R.V.I.S.:</b> <span id="msg">Core operational and standing by, Shreyas. Environmental and system diagnostics check within nominal limits. Ready for input.</span></div></div>
+    <div class="row"><input id="typed" placeholder="Enter command or speak to J.A.R.V.I.S... [Enter]" autocomplete="off">
+      <button id="mic" data-ic="mic"></button><button data-ic="clip"></button><button class="go" id="go" data-ic="send"></button></div>
+  </div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), T=new URLSearchParams(location.search).get("t")||"";
+const P={term:"M4 6l6 6-6 6M12 18h8",folder:"M3 6h6l2 2h10v10H3z",globe:"M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",code:"M9 7l-5 5 5 5M15 7l5 5-5 5M13 5l-2 14",play:"M12 3a9 9 0 100 18 9 9 0 000-18zM10 8l6 4-6 4z",wifi:"M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M8.5 16.5a5 5 0 017 0M12 20h.01",power:"M12 3v9M6.4 6.4a8 8 0 1011.2 0",vol:"M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6",gear:"M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",bell:"M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4",user:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 21a8 8 0 0116 0",mic:"M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4",clip:"M8 12l6-6a3 3 0 014 4l-8 8a5 5 0 01-7-7l7-7",send:"M4 4l16 8-16 8 3-8z",cloud:"M7 18a4 4 0 010-8 5 5 0 019 1 3.5 3.5 0 01-1 7z"};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+$("icons").innerHTML=["wifi","power","vol","gear","bell","user"].map(ic).join("");
+$("cloud").innerHTML=ic("cloud");
+document.querySelectorAll("[data-ic]").forEach(e=>e.innerHTML=ic(e.dataset.ic));
+[["term","TERMINAL","terminal"],["folder","FILES","files"],["globe","BROWSER","browser"],["code","CODE","code"],["play","MEDIA","media"],["globe","NETWORK","network"]]
+  .forEach(([i,l,n])=>{const b=document.createElement("button");b.className="tile";b.innerHTML=ic(i)+l;b.onclick=()=>fetch(`/open?name=${n}&t=${T}`).catch(()=>{});$("tiles").append(b)});
+
+// clock + weather
+function clock(){const d=new Date();$("time").textContent=d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  $("date").textContent=d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).toUpperCase()}
+clock();setInterval(clock,1000);
+function weather(){navigator.geolocation?.getCurrentPosition(async p=>{try{
+  const r=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,weather_code`)).json();
+  const c=r.current.weather_code,w=c==0?"CLEAR":c<4?"PARTLY CLOUDY":c<50?"FOG":c<70?"RAIN":c<80?"SNOW":c<90?"SHOWERS":"THUNDERSTORM";
+  $("wx").textContent=`WEATHER // ${Math.round(r.current.temperature_2m)}°C // ${w}`}catch{$("wx").textContent="WEATHER // OFFLINE"}},()=>$("wx").textContent="WEATHER // LOCATION OFF")}
+weather();
+
+// live state from Jarvis
+const gpu=Array(28).fill(15),net=Array(28).fill(15),line=(a,id)=>$(id).setAttribute("points",a.map((v,i)=>`${i*10},${30-v}`).join(" "));
+setInterval(()=>{gpu.push(Math.max(4,Math.min(26,gpu.at(-1)+Math.random()*8-4)));gpu.shift();net.push(Math.max(4,Math.min(26,net.at(-1)+Math.random()*10-5)));net.shift();line(gpu,"gpuL");line(net,"netL")},500);
+let lastYou="";
+async function poll(){try{const s=await(await fetch(`/state?t=${T}`)).json();
+  $("cpuT").textContent=s.cpu+"%";$("cpuB").style.width=s.cpu+"%";
+  $("ramT").textContent=`${s.ram}% - ${s.ram_used} GB / ${s.ram_total} GB`;$("ramB").style.width=s.ram+"%";
+  $("diskT").textContent=`${s.disk}% - ${s.disk_free} TB AVAILABLE`;$("diskB").style.width=s.disk+"%";
+  $("stat").textContent="SYSTEM ACTIVE // "+s.status;
+  if(s.jarvis)$("msg").textContent=s.jarvis;$("you").textContent=s.you?"SHREYAS: "+s.you:""}catch{}}
+poll();setInterval(poll,600);
+
+// commands
+function send(){const t=$("typed").value.trim();if(!t)return;$("typed").value="";fetch(`/say?text=${encodeURIComponent(t)}&t=${T}`).catch(()=>{})}
+$("go").onclick=send;$("typed").onkeydown=e=>{if(e.key==="Enter")send()};
+$("mic").onclick=()=>fetch(`/listen?t=${T}`).catch(()=>{});
+
+// rotating 3D star
+const cv=$("cv"),g=cv.getContext("2d"),T1=[[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]],T2=T1.map(v=>v.map(x=>-x)),F=[[0,1,2],[0,1,3],[0,2,3],[1,2,3]];
+function rot([x,y,z],a,b){let c=Math.cos(a),s=Math.sin(a);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(b);s=Math.sin(b);[y,z]=[y*c-z*s,y*s+z*c];return[x,y,z]}
+function frame(t){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0);
+  const R=Math.min(w*.46,h*.40),cx=w/2,cy=h*.47;g.lineCap="round";
+  g.globalCompositeOperation="source-over";g.strokeStyle="rgba(255,70,70,.75)";g.shadowColor="#ff2a2a";g.shadowBlur=10;g.lineWidth=2;
+  g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();g.lineWidth=1;g.beginPath();g.arc(cx,cy,R*.86,0,7);g.stroke();
+  g.beginPath();g.ellipse(cx,cy,R*1.1,R*.3,0,0,7);g.stroke();g.beginPath();g.ellipse(cx,cy,R*1.1,R*.3,t/9000,0,7);g.globalAlpha=.35;g.stroke();g.globalAlpha=1;
+  for(let i=0;i<120;i++){const a=i/120*6.2832+t/20000,L=i%5?R*.03:R*.06;g.beginPath();g.moveTo(cx+Math.cos(a)*R*1.04,cy+Math.sin(a)*R*1.04);g.lineTo(cx+Math.cos(a)*(R*1.04+L),cy+Math.sin(a)*(R*1.04+L));g.stroke()}
+  g.fillStyle="#ff3b3b";for(const [x,y] of [[-1.1,0],[1.1,0],[-.72,-.72],[.72,-.72],[-.72,.72],[.72,.72]]){g.beginPath();g.arc(cx+x*R,cy+y*R*.95,5,0,7);g.fill()}
+  g.globalCompositeOperation="lighter";
+  [1,.7,.45].forEach((k,i)=>{const sc=R*.5*k,a=t*.0005*(i%2?-1.4:1)+i,b=.55+Math.sin(t*.0003+i)*.35;
+    for(const V of [T1,T2]){const P3=V.map(v=>{const [x,y,z]=rot(v,a,b),p=4/(4+z);return[cx+x*sc*p,cy+y*sc*p]});
+      for(const f of F){g.beginPath();f.forEach((n,j)=>g[j?"lineTo":"moveTo"](...P3[n]));g.closePath();g.fillStyle="rgba(255,50,60,.11)";g.fill();g.strokeStyle="rgba(255,120,120,.9)";g.lineWidth=1.4;g.shadowBlur=12;g.stroke()}}});
+  const gr=g.createRadialGradient(cx,cy,0,cx,cy,R*.3);gr.addColorStop(0,"rgba(255,210,210,.55)");gr.addColorStop(1,"rgba(255,40,40,0)");g.fillStyle=gr;g.shadowBlur=0;g.fillRect(cx-R,cy-R,R*2,R*2);
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

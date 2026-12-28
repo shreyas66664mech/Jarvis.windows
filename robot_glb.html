@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS 3D robot</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { cursor: grab; }
+  body.drag { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 6px rgba(80, 230, 255, .45)); transition: filter .4s; }
+  body.e-angry canvas { filter: drop-shadow(0 0 9px rgba(255, 50, 50, .85)); }
+  body.e-excited canvas, body.e-confident canvas { filter: drop-shadow(0 0 10px rgba(255, 215, 110, .6)); }
+  body.e-sleepy canvas { filter: drop-shadow(0 0 4px rgba(80, 230, 255, .25)) brightness(.65) saturate(.8); }
+  body.talking canvas { animation: tg .42s ease-in-out infinite alternate; }
+  @keyframes tg { from { filter: drop-shadow(0 0 5px rgba(80, 230, 255, .35)); } to { filter: drop-shadow(0 0 14px rgba(80, 230, 255, .9)); } }
+  #fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .p { position: absolute; font: 700 clamp(10px, 7vmin, 28px) system-ui, sans-serif; color: #7ff0ff; text-shadow: 0 0 8px #27d4ff; animation: rise 2.4s ease-out forwards; }
+  .p.red { color: #ff6a6a; text-shadow: 0 0 8px #ff2a2a; }
+  .p.gold { color: #ffe27a; text-shadow: 0 0 8px #ffb400; }
+  .p.spin { animation: rise 2.4s ease-out forwards, sp 1.2s linear infinite; }
+  @keyframes rise { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 10px), -60px) scale(1.25); } }
+  @keyframes sp { to { rotate: 360deg; } }
+  #tip { position: fixed; left: 50%; top: 2%; transform: translateX(-50%); white-space: nowrap; font: 600 clamp(8px, 4.2vmin, 14px) system-ui, sans-serif;
+         color: #bff6ff; background: rgba(4, 20, 32, .85); border: 1px solid rgba(80, 230, 255, .5); padding: 3px 9px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #tip.on { opacity: 1; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="fx"></div><div id="tip"></div>
+<script>
+  // safety net: if three.js / the model don't come up in time, use the picture pet
+  window.__glbOK = false;
+  window.__fallback = () => { if (!window.__glbOK) location.replace("robot_pet.html" + location.search); };
+  setTimeout(window.__fallback, 12000);
+  (function () { try { const c = document.createElement("canvas"); if (!(c.getContext("webgl2") || c.getContext("webgl"))) window.__fallback(); } catch (e) { window.__fallback(); } })();
+</script>
+<script type="module">
+import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+
+const q = new URLSearchParams(location.search);
+let who = /^(boy|girl)$/.test(q.get("who") || "") ? q.get("who") : (localStorage.getItem("jarvis.pet") === "girl" ? "girl" : "boy");
+const EXPR = ["happy", "curious", "sleepy", "excited", "angry", "surprised", "thinking", "confident"];
+const MOTION = {happy: "float", curious: "tilt", sleepy: "sleep", excited: "bounce", angry: "shake", surprised: "pop", thinking: "sway", confident: "proud"};
+const FX = {sleepy: ["z", "Z", "z"], excited: ["✦", "★", "✧"], angry: ["⚡", "💢"], surprised: ["!", "!!"], thinking: ["⚙"], curious: ["?"], happy: ["♪"], confident: ["✦"]};
+const TIPS = {happy: "Hi! Say “Hey JARVIS”", curious: "Listening…", sleepy: "Zzz… tap to wake me", excited: "Done!", angry: "Not my owner!", surprised: "Yes?", thinking: "Thinking…", confident: "I've got this."};
+
+/* ---------- three.js scene ---------- */
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+cam.position.set(0, 0.02, 3.0); cam.lookAt(0, 0.02, 0);
+
+const root = new THREE.Group(); scene.add(root);        // position / bob
+const body = new THREE.Group(); root.add(body);         // tilt / lean / squash
+const spin = new THREE.Group(); body.add(spin);         // yaw (mouse + drag)
+
+// glowing landing pad + thruster glows
+function glowTex(r, g, b) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(0.35, `rgba(${r},${g},${b},.55)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+function ringTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.strokeStyle = "rgba(90,230,255,.95)"; x.lineWidth = 6; x.beginPath(); x.arc(128, 128, 110, 0, 7); x.stroke();
+  x.setLineDash([14, 10]); x.lineWidth = 3; x.strokeStyle = "rgba(90,230,255,.6)"; x.beginPath(); x.arc(128, 128, 86, 0, 7); x.stroke();
+  const gr = x.createRadialGradient(128, 128, 0, 128, 128, 120); gr.addColorStop(0, "rgba(60,200,255,.35)"); gr.addColorStop(1, "rgba(60,200,255,0)");
+  x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 120, 0, 7); x.fill(); return new THREE.CanvasTexture(c);
+}
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({map: ringTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+pad.rotation.x = -Math.PI / 2; pad.position.y = -0.62; scene.add(pad);
+const thr = [];
+const cyanGlow = glowTex(120, 235, 255);
+for (const sx of [-0.075, 0.075]) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: cyanGlow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+  s.scale.set(0.16, 0.24, 1); s.position.set(sx, -0.52, 0.02); spin.add(s); thr.push(s);
+}
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(80, 220, 255), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.18}));
+halo.scale.set(1.35, 1.45, 1); halo.position.set(0, 0.02, -0.3); body.add(halo);
+
+let model = null;
+function loadModel() {
+  new GLTFLoader().load(`models3d/${who}.glb`, g => {
+    if (model) spin.remove(model);
+    model = g.scene;
+    model.traverse(o => {
+      if (o.isMesh) {
+        const old = o.material, map = old.map || null;
+        if (map) map.colorSpace = THREE.SRGBColorSpace;
+        // the baked texture already holds the colours: show it bright and faithful
+        o.material = new THREE.MeshBasicMaterial({map, color: 0xffffff, side: THREE.DoubleSide});
+        o.material.color.setScalar(1.12);
+        old.dispose && old.dispose();
+      }
+    });
+    // centre and size: height 1.0, feet at -0.5
+    const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    const k = 1.0 / (size.y || 1); model.scale.setScalar(k);
+    model.position.set(-ctr.x * k, -ctr.y * k, -ctr.z * k);
+    spin.add(model);
+    window.__glbOK = true;
+  }, undefined, () => window.__fallback());
+}
+loadModel();
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  cam.aspect = w / h;
+  // keep robot + pad + hop room inside both portrait and square frames
+  const need = 1.75;                                   // world units of height to show
+  const fovR = THREE.MathUtils.degToRad(cam.fov);
+  let dist = (need / 2) / Math.tan(fovR / 2);
+  const needW = 1.15; const distW = (needW / 2) / (Math.tan(fovR / 2) * cam.aspect);
+  dist = Math.max(dist, distW);
+  cam.position.set(0, 0.02, dist); cam.lookAt(0, 0.02, 0); cam.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- state (same API as robot_pet.html) ---------- */
+let expr = "happy", talking = false, cur = "happy", motionNow = "float", lastExprAt = 0, idleSince = Date.now(), idleMotion = "", override = null;
+const fx = document.getElementById("fx"), tip = document.getElementById("tip");
+function burst(e) {
+  const list = FX[e]; if (!list) return;
+  const n = e === "excited" || e === "sleepy" ? 3 : 2;
+  for (let k = 0; k < n; k++) setTimeout(() => {
+    const p = document.createElement("div");
+    p.className = "p" + (e === "angry" ? " red" : (e === "excited" || e === "thinking") ? " gold" : "") + (e === "thinking" ? " spin" : "");
+    p.textContent = list[k % list.length];
+    p.style.left = (e === "sleepy" ? 62 : 28 + Math.random() * 44) + "%"; p.style.top = (e === "sleepy" ? 16 : 12 + Math.random() * 22) + "%";
+    p.style.setProperty("--dx", (Math.random() * 40 - 10) + "px");
+    fx.appendChild(p); setTimeout(() => p.remove(), 2500);
+  }, k * 380);
+}
+let lastBurst = 0;
+function resolve() {
+  const now = Date.now();
+  let e = expr, m = MOTION[expr];
+  if (override && now < override.until) { e = override.expr; m = override.motion; }
+  else {
+    override = null;
+    if (expr === "happy" && !talking) {
+      const idle = now - idleSince;
+      if (idle > 120000) { e = "sleepy"; m = "sleep"; }
+      else if (idle > 25000) { m = "sit"; e = idleMotion === "look" ? "curious" : "happy"; }
+      else if (idleMotion === "look") { e = "curious"; m = "tilt"; }
+      else if (idleMotion === "hop") m = "hop";
+    }
+    if (talking && (e === "happy" || e === "curious")) m = "talk";
+  }
+  if (e !== cur || now - lastBurst > 4500) { if (e !== cur || e === "sleepy" || e === "thinking") { burst(e); lastBurst = now; } }
+  if (e !== cur) cur = e;
+  motionNow = m;
+  document.body.className = document.body.className.replace(/\be-\w+/g, "").trim();
+  document.body.classList.add("e-" + cur); document.body.classList.toggle("talking", talking);
+}
+function setExpr(e, isTalking) {
+  if (!EXPR.includes(e)) e = "happy";
+  if (e !== "happy" || isTalking) idleSince = Date.now();
+  expr = e; talking = !!isTalking; resolve();
+}
+setInterval(() => {
+  if (expr !== "happy" || talking) { idleMotion = ""; return; }
+  const r = Math.random(); idleMotion = r < 0.25 ? "look" : r < 0.4 ? "hop" : "";
+  resolve(); setTimeout(() => { idleMotion = ""; resolve(); }, 2600);
+}, 7000);
+setInterval(resolve, 1000);
+
+const MOOD2EXPR = {working: ["thinking", false], awake: ["happy", false], idle: ["happy", false], sleep: ["sleepy", false],
+  teaching: ["confident", true], listening: ["curious", false], flying: ["excited", false], launching: ["surprised", false]};
+addEventListener("message", ev => {
+  const d = ev.data || {};
+  if (d.who && /^(boy|girl)$/.test(d.who) && d.who !== who) {
+    who = d.who; const u = new URLSearchParams(location.search); u.set("who", who);
+    location.replace(location.pathname + "?" + u.toString()); return;   // the page decides 3D or pictures for the other robot
+  }
+  if (d.expr) { lastExprAt = Date.now(); setExpr(d.expr, d.talking); }
+  else if (d.mood && MOOD2EXPR[d.mood] && Date.now() - lastExprAt > 2000) setExpr(MOOD2EXPR[d.mood][0], MOOD2EXPR[d.mood][1] || d.talking);
+});
+
+/* ---------- mouse look, drag spin, click ---------- */
+let mouseX = 0, dragYaw = 0, vel = 0, dragging = false, lastX = 0, moved = 0;
+addEventListener("pointermove", e => {
+  mouseX = (e.clientX / innerWidth) * 2 - 1;
+  if (dragging) { const dx = e.clientX - lastX; lastX = e.clientX; dragYaw += dx * 0.012; vel = dx * 0.012; moved += Math.abs(dx); }
+});
+addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; moved = 0; vel = 0; document.body.classList.add("drag"); });
+addEventListener("pointerup", () => {
+  document.body.classList.remove("drag"); const wasDrag = moved > 6; dragging = false;
+  if (wasDrag) return;
+  idleSince = Date.now();
+  const pick = [["excited", "bounce"], ["happy", "hop"], ["surprised", "pop"]][Math.floor(Math.random() * 3)];
+  override = {expr: pick[0], motion: pick[1], until: Date.now() + 2000}; cur = ""; resolve();
+  try { parent.postMessage({petClicked: true}, "*"); } catch (er) {}
+});
+let tipT;
+document.addEventListener("mouseenter", () => { tip.textContent = TIPS[cur] || TIPS.happy; tip.classList.add("on"); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), 2500); });
+addEventListener("mouseout", e => { if (!e.relatedTarget) mouseX = 0; });
+
+/* ---------- animation ---------- */
+const S = {y: 0, x: 0, rx: 0, rz: 0, sy: 1, sx: 1, yaw: 0};
+const lerp = (a, b, k) => a + (b - a) * k;
+let t = 0, last = performance.now(), popT = 0, prevMotion = "";
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  const m = motionNow;
+  if (m !== prevMotion) { if (m === "pop" || m === "hop") popT = 0; prevMotion = m; }
+  popT += dt;
+  let y = Math.sin(t * 2.0) * 0.025, x = 0, rx = 0, rz = 0, sy = 1, sx = 1, extraYaw = 0, bright = 1;
+  switch (m) {
+    case "float": rz = Math.sin(t * 1.3) * 0.03; break;
+    case "talk": y = 0.01 + Math.abs(Math.sin(t * 7.5)) * 0.03; rx = Math.sin(t * 7.5) * 0.02; break;
+    case "sleep": y = -0.06 + Math.sin(t * 1.2) * 0.008; rx = 0.22; rz = 0.05; sy = 0.97; bright = 0.7; break;
+    case "sit": y = -0.08 + Math.sin(t * 1.6) * 0.006; sy = 0.93; sx = 1.03; break;
+    case "bounce": { const ph = (t * 1.35) % 1; y = Math.abs(Math.sin(ph * Math.PI)) * 0.12; if (ph < 0.08) { sy = 0.94; sx = 1.05; } break; }
+    case "shake": x = Math.sin(t * 40) * 0.025; rz = Math.sin(t * 40) * 0.04; break;
+    case "pop": { const k = Math.min(1, popT / 0.5); y = Math.sin(k * Math.PI) * 0.12 + Math.sin(t * 2) * 0.02; sx = sy = 1 + Math.sin(k * Math.PI) * 0.06; break; }
+    case "sway": rz = Math.sin(t * 2.2) * 0.06; y = 0.01; break;
+    case "tilt": rz = Math.sin(t * 2.0) * 0.13; x = Math.sin(t * 2.0) * 0.02; break;
+    case "proud": rx = -0.08; extraYaw = Math.sin(t * 0.8) * 0.35; y = 0.02; sx = sy = 1.03; break;
+    case "hop": y = Math.abs(Math.sin(Math.min(popT, 1.4) * 4.5)) * 0.15 * (popT < 1.4 ? 1 : 0); break;
+  }
+  const k = 1 - Math.pow(0.002, dt);
+  S.y = lerp(S.y, y, k); S.x = lerp(S.x, x, Math.min(1, k * 3)); S.rx = lerp(S.rx, rx, k); S.rz = lerp(S.rz, rz, Math.min(1, k * 2));
+  S.sy = lerp(S.sy, sy, k); S.sx = lerp(S.sx, sx, k);
+  root.position.set(S.x, S.y, 0);
+  body.rotation.set(S.rx, 0, S.rz); body.scale.set(S.sx, S.sy, S.sx);
+  // yaw: toward the mouse, plus drag spin with momentum that returns to the front
+  if (!dragging) { dragYaw += vel; vel *= 0.92; if (Math.abs(vel) < 0.002) dragYaw = lerp(dragYaw, Math.round(dragYaw / (Math.PI * 2)) * Math.PI * 2, 0.025); }
+  const look = (m === "sleep") ? 0 : mouseX * 0.44;
+  S.yaw = lerp(S.yaw, look + extraYaw, 0.06);
+  spin.rotation.y = dragYaw + S.yaw;
+  // thrusters + pad
+  const fl = (m === "sit" || m === "sleep") ? 0.25 : 1;
+  thr.forEach((s, i) => { const f = 0.8 + Math.random() * 0.4 + ((m === "bounce" || m === "hop") ? 0.4 : 0); s.material.opacity = 0.85 * fl; s.scale.set(0.14 * f, 0.24 * f * fl + 0.04, 1); });
+  pad.rotation.z += dt * (cur === "thinking" ? 2.5 : 0.5);
+  const pulse = talking ? 0.75 + Math.sin(t * 15) * 0.25 : 0.85 + Math.sin(t * 2) * 0.1;
+  pad.material.opacity = pulse * (m === "sleep" ? 0.45 : 1);
+  pad.material.color.set(cur === "angry" ? 0xff5050 : (cur === "excited" || cur === "confident") ? 0xffe08a : 0xffffff);
+  halo.material.opacity = (talking ? 0.28 + Math.sin(t * 15) * 0.08 : 0.16) * bright;
+  halo.material.color.set(cur === "angry" ? 0xff4040 : 0xffffff);
+  renderer.render(scene, cam);
+}
+requestAnimationFrame(frame);
+resolve();
+window.RobotPet = {setExpr, get state() { return {who, expr, talking, cur, motion: motionNow, glb: window.__glbOK}; }, setSpin: v => { dragYaw = v; vel = 0; }};
+</script>
+</body>
+</html>

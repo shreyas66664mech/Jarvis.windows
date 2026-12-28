@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>JARVIS Pet</title>
+<style>
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; user-select:none; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; touch-action:none; }
+  #ov { pointer-events:none; }
+  #tip {
+    position:absolute; left:50%; bottom:2px; transform:translateX(-50%);
+    font:600 11px "Segoe UI", sans-serif; color:#c8f7ff; letter-spacing:.3px;
+    background:rgba(4,16,26,.82); border:1px solid rgba(0,220,255,.55);
+    padding:3px 10px; border-radius:10px; white-space:nowrap;
+    opacity:0; transition:opacity .25s; pointer-events:none;
+  }
+  body:hover #tip, #tip.show { opacity:1; }
+  .z {
+    position:absolute; font:700 16px "Segoe UI", sans-serif; color:#7fe9ff;
+    text-shadow:0 0 6px #00d0ff; opacity:0; pointer-events:none;
+  }
+  body.sleep .z { animation:zz 3s infinite ease-out; }
+  .z:nth-of-type(2) { animation-delay:1s !important; font-size:13px; }
+  .z:nth-of-type(3) { animation-delay:2s !important; font-size:11px; }
+  @keyframes zz {
+    0% { opacity:0; transform:translate(118px,70px) scale(.6); }
+    30% { opacity:1; }
+    100% { opacity:0; transform:translate(150px,10px) scale(1.2); }
+  }
+  #menu {
+    position:absolute; display:none; min-width:130px; padding:4px;
+    background:rgba(4,16,26,.94); border:1px solid rgba(0,220,255,.6); border-radius:8px;
+    font:600 12px "Segoe UI", sans-serif; color:#c8f7ff; box-shadow:0 0 12px rgba(0,200,255,.35);
+  }
+  #menu div { padding:6px 10px; border-radius:5px; cursor:pointer; }
+  #menu div:hover { background:rgba(0,200,255,.22); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="ov"></canvas>
+<div id="menu">
+  <div data-a="open">Open JARVIS</div>
+  <div data-a="stop">Stop JARVIS</div>
+  <div data-a="quit">Close pet</div>
+</div>
+<script>
+"use strict";
+// ================================================================
+// Tiny 3D engine (plain WebGL, no downloads needed)
+// ================================================================
+const cv = document.getElementById("c");
+const gl = cv.getContext("webgl", { alpha:true, premultipliedAlpha:true, antialias:true });
+
+const M = {
+  id() { const m = new Float32Array(16); m[0]=m[5]=m[10]=m[15]=1; return m; },
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+j] * b[i*4+k];
+      o[i*4+j] = s;
+    }
+    return o;
+  },
+  T(x, y, z) { const m = M.id(); m[12]=x; m[13]=y; m[14]=z; return m; },
+  S(x, y, z) { const m = M.id(); m[0]=x; m[5]=y; m[10]=z; return m; },
+  RX(a) { const c=Math.cos(a), s=Math.sin(a), m=M.id(); m[5]=c; m[6]=s; m[9]=-s; m[10]=c; return m; },
+  RY(a) { const c=Math.cos(a), s=Math.sin(a), m=M.id(); m[0]=c; m[2]=-s; m[8]=s; m[10]=c; return m; },
+  RZ(a) { const c=Math.cos(a), s=Math.sin(a), m=M.id(); m[0]=c; m[1]=s; m[4]=-s; m[5]=c; return m; },
+  persp(f, asp, n, fa) {
+    const t = 1/Math.tan(f/2), m = new Float32Array(16);
+    m[0]=t/asp; m[5]=t; m[10]=(fa+n)/(n-fa); m[11]=-1; m[14]=2*fa*n/(n-fa); return m;
+  }
+};
+const X = (...ms) => ms.reduce((a, b) => M.mul(a, b));
+
+function normalMat(m) {
+  const a=m[0], b=m[4], c=m[8], d=m[1], e=m[5], f=m[9], g=m[2], h=m[6], i=m[10];
+  const C = [
+    [e*i-f*h, -(d*i-f*g), d*h-e*g],
+    [-(b*i-c*h), a*i-c*g, -(a*h-b*g)],
+    [b*f-c*e, -(a*f-c*d), a*e-b*d]
+  ];
+  const det = a*C[0][0] + b*C[0][1] + c*C[0][2] || 1;
+  const o = new Float32Array(9);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) o[k*3+r] = C[r][k]/det;
+  return o;
+}
+
+const v3 = {
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  sc:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  norm(a){const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];}
+};
+
+// Rotation that turns the +Y axis to point along direction d.
+function alignY(d) {
+  const [x, y, z] = v3.norm(d);
+  const s = Math.hypot(x, z), c = y;
+  if (s < 1e-6) return c > 0 ? M.id() : M.S(1,-1,1);
+  const kx = z/s, ky = 0, kz = -x/s, t = 1-c, m = M.id();
+  m[0]=c+kx*kx*t;    m[4]=kx*ky*t-kz*s; m[8]=kx*kz*t+ky*s;
+  m[1]=ky*kx*t+kz*s; m[5]=c+ky*ky*t;    m[9]=ky*kz*t-kx*s;
+  m[2]=kz*kx*t-ky*s; m[6]=kz*ky*t+kx*s; m[10]=c+kz*kz*t;
+  return m;
+}
+
+const VS = `
+attribute vec3 p; attribute vec3 n;
+uniform mat4 P, MV; uniform mat3 N;
+varying vec3 vN, vV;
+void main(){ vec4 q = MV*vec4(p,1.0); vV=q.xyz; vN=N*n; gl_Position=P*q; }`;
+const FS = `
+precision mediump float;
+varying vec3 vN, vV;
+uniform vec3 col, emi; uniform float spec, shin, metal, alpha, rim;
+void main(){
+  vec3 Nn = normalize(vN); vec3 V = normalize(-vV);
+  if (dot(Nn,V) < 0.0) Nn = -Nn;
+  vec3 L1 = normalize(vec3(-0.5,0.8,0.7)), L2 = normalize(vec3(0.8,0.1,0.4));
+  float d1 = max(dot(Nn,L1),0.0), d2 = max(dot(Nn,L2),0.0)*0.35;
+  float s = pow(max(dot(Nn,normalize(L1+V)),0.0),shin) + 0.45*pow(max(dot(Nn,normalize(L2+V)),0.0),shin*0.6);
+  float fr = pow(1.0-max(dot(Nn,V),0.0),3.0);
+  vec3 R = reflect(-V,Nn);
+  vec3 env = mix(vec3(0.04,0.05,0.08), vec3(0.95,0.97,1.0), smoothstep(-0.1,0.9,R.y));
+  vec3 c = col*(0.2+d1*0.85+d2) + spec*s + metal*env*col*0.45 + fr*spec*0.35*env + emi
+         + vec3(0.0,0.75,1.0)*pow(1.0-max(dot(Nn,V),0.0),4.0)*rim;
+  gl_FragColor = vec4(c*alpha, alpha);
+}`;
+
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const A = { p: gl.getAttribLocation(prog, "p"), n: gl.getAttribLocation(prog, "n") };
+const U = {};
+["P","MV","N","col","emi","spec","shin","metal","alpha","rim"].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+
+function mesh(pos, nor, idx) {
+  const mk = (data, target) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  return { vb: mk(new Float32Array(pos), gl.ARRAY_BUFFER), nb: mk(new Float32Array(nor), gl.ARRAY_BUFFER),
+           ib: mk(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length };
+}
+
+// ---------------- geometry ----------------
+function gridIndices(rows, cols, idx, base = 0) {
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const a = base + i*(cols+1) + j, b = a + cols + 1;
+    idx.push(a, b, a+1, b, b+1, a+1);
+  }
+}
+function sphereGeo(seg = 32, ring = 22) {
+  const p = [], n = [], idx = [];
+  for (let i = 0; i <= ring; i++) {
+    const th = i/ring*Math.PI;
+    for (let j = 0; j <= seg; j++) {
+      const ph = j/seg*Math.PI*2;
+      const v = [Math.sin(th)*Math.cos(ph), Math.cos(th), Math.sin(th)*Math.sin(ph)];
+      p.push(...v); n.push(...v);
+    }
+  }
+  gridIndices(ring, seg, idx);
+  return mesh(p, n, idx);
+}
+function torusGeo(R, r, seg = 40, rs = 12) {
+  const p = [], n = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const u = i/seg*Math.PI*2;
+    for (let j = 0; j <= rs; j++) {
+      const v = j/rs*Math.PI*2;
+      const nx = Math.cos(v)*Math.cos(u), ny = Math.cos(v)*Math.sin(u), nz = Math.sin(v);
+      p.push((R + r*Math.cos(v))*Math.cos(u), (R + r*Math.cos(v))*Math.sin(u), r*nz);
+      n.push(nx, ny, nz);
+    }
+  }
+  gridIndices(seg, rs, idx);
+  return mesh(p, n, idx);
+}
+function coneGeo(seg = 20) {
+  const p = [], n = [], idx = [];
+  for (let j = 0; j <= seg; j++) {
+    const a = j/seg*Math.PI*2, c = Math.cos(a), s = Math.sin(a);
+    const nn = v3.norm([c, 0.6, s]);
+    p.push(c, 0, s, 0, 1, 0); n.push(...nn, ...nn);
+  }
+  for (let j = 0; j < seg; j++) { const a = j*2; idx.push(a, a+1, a+2); }
+  const base = p.length/3; p.push(0, 0, 0); n.push(0, -1, 0);
+  for (let j = 0; j <= seg; j++) { const a = j/seg*Math.PI*2; p.push(Math.cos(a), 0, Math.sin(a)); n.push(0, -1, 0); }
+  for (let j = 0; j < seg; j++) idx.push(base, base+1+j, base+2+j);
+  return mesh(p, n, idx);
+}
+function cylGeo(seg = 28) {
+  const p = [], n = [], idx = [];
+  for (let j = 0; j <= seg; j++) {
+    const a = j/seg*Math.PI*2, c = Math.cos(a), s = Math.sin(a);
+    p.push(c, -0.5, s, c, 0.5, s); n.push(c, 0, s, c, 0, s);
+  }
+  for (let j = 0; j < seg; j++) { const a = j*2; idx.push(a, a+1, a+2, a+1, a+3, a+2); }
+  for (const y of [-0.5, 0.5]) {
+    const base = p.length/3; p.push(0, y, 0); n.push(0, Math.sign(y), 0);
+    for (let j = 0; j <= seg; j++) { const a = j/seg*Math.PI*2; p.push(Math.cos(a), y, Math.sin(a)); n.push(0, Math.sign(y), 0); }
+    for (let j = 0; j < seg; j++) idx.push(base, base+1+j, base+2+j);
+  }
+  return mesh(p, n, idx);
+}
+// A tube that follows a curve f(t), with radius r(t).
+function tubeGeo(f, r, segs = 28, rad = 12) {
+  const p = [], n = [], idx = [];
+  let prevN = null;
+  for (let i = 0; i <= segs; i++) {
+    const t = i/segs, c = f(t);
+    const tan = v3.norm(v3.sub(f(Math.min(1, t+0.01)), f(Math.max(0, t-0.01))));
+    let nn;
+    if (!prevN) {
+      const guess = Math.abs(tan[1]) < 0.9 ? [0,1,0] : [1,0,0];
+      nn = v3.norm(v3.cross(tan, guess));
+    } else {
+      nn = v3.norm(v3.sub(prevN, v3.sc(tan, v3.dot(prevN, tan))));
+    }
+    prevN = nn;
+    const bn = v3.cross(tan, nn), rr = r(t);
+    for (let j = 0; j <= rad; j++) {
+      const a = j/rad*Math.PI*2;
+      const d = v3.add(v3.sc(nn, Math.cos(a)), v3.sc(bn, Math.sin(a)));
+      p.push(...v3.add(c, v3.sc(d, rr))); n.push(...d);
+    }
+  }
+  gridIndices(segs, rad, idx);
+  return mesh(p, n, idx);
+}
+// Flat shape (fan around the first point), used for the wing skin.
+function fanGeo(center, pts) {
+  const p = [...center], n = [0, 0, 1], idx = [];
+  pts.forEach(q => { p.push(q[0], q[1], 0); n.push(0, 0, 1); });
+  for (let i = 1; i < pts.length; i++) idx.push(0, i, i+1);
+  return mesh(p, n, idx);
+}
+const bez2 = (a,b,c) => t => { const u=1-t; return [0,1,2].map(k => u*u*a[k] + 2*u*t*b[k] + t*t*c[k]); };
+const bez3 = (a,b,c,d) => t => { const u=1-t; return [0,1,2].map(k => u*u*u*a[k] + 3*u*u*t*b[k] + 3*u*t*t*c[k] + t*t*t*d[k]); };
+const line = (a,b) => t => [0,1,2].map(k => a[k] + (b[k]-a[k])*t);
+
+// ---------------- materials ----------------
+const mat = (o) => Object.assign({ col:[0,0,0], emi:[0,0,0], spec:0.6, shin:40, metal:0.6, alpha:1, rim:0.12 }, o);
+const RED    = mat({ col:[0.66,0.035,0.05], spec:0.85, shin:55, metal:1.0 });
+const RED_D  = mat({ col:[0.42,0.02,0.035], spec:0.7, shin:45, metal:0.9 });
+const BLACK  = mat({ col:[0.035,0.035,0.045], spec:0.9, shin:80, metal:0.8 });
+const VISOR  = mat({ col:[0.01,0.012,0.02], spec:1.1, shin:110, metal:1.2, rim:0.25 });
+const cyan = (g, a = 1) => mat({ col:[0,0,0], emi:[0.22*g,0.82*g,1.0*g], spec:0.3, shin:30, metal:0, alpha:a, rim:0 });
+const WHITE = (g) => mat({ emi:[g,g,g], spec:0, metal:0, rim:0 });
+
+// ---------------- build the dragon ----------------
+const G = {
+  sphere: sphereGeo(), cone: coneGeo(), cyl: cylGeo(),
+  ring: torusGeo(1, 0.13), thinRing: torusGeo(1, 0.08)
+};
+// Horn (right side, mirrored for left). Curves up, out, then back in.
+const hornCurve = bez2([0.38,0.55,0.02], [0.82,1.15,0.02], [0.5,1.5,-0.12]);
+G.horn = tubeGeo(hornCurve, t => 0.17*(1-t) + 0.012, 30, 14);
+G.hornStripe = tubeGeo(t => { const tt = 0.12 + t*0.7, q = hornCurve(tt); return [q[0], q[1], q[2] + (0.17*(1-tt)+0.012)*0.98]; },
+                       t => 0.028*(1-t*0.6), 24, 8);
+// Tail
+const tailCurve = bez3([0,-0.95,-0.32], [0.05,-1.45,-0.95], [0.85,-1.55,-0.75], [1.1,-1.18,-0.25]);
+const tailR = t => 0.18*(1-t) + 0.045;
+G.tail = tubeGeo(tailCurve, tailR, 36, 14);
+const tailSpikes = [];
+for (let t = 0.12; t < 0.9; t += 0.11) {
+  const q = tailCurve(t);
+  tailSpikes.push({ pos: [q[0], q[1] + tailR(t)*0.85, q[2]], s: 0.05 + 0.06*(1-t) });
+}
+const tailEnd = tailCurve(1), tailDir = v3.norm(v3.sub(tailCurve(1), tailCurve(0.96)));
+// Wing (right side). x = outward, y = up, flat in its own plane.
+const W = { P:[0,0,0], E:[0.5,0.52,0], T:[1.28,0.58,0], F1:[1.12,0.0,0], F2:[0.86,-0.36,0], F3:[0.45,-0.46,0] };
+G.wingSkin = fanGeo(W.E, [W.T, [1.04,0.27,0], W.F1, [0.9,-0.08,0], W.F2, [0.6,-0.27,0], W.F3, [0.18,-0.12,0], W.P]);
+G.wingLead1 = tubeGeo(line(W.P, W.E), t => 0.07 - 0.02*t, 6, 10);
+G.wingLead2 = tubeGeo(line(W.E, W.T), t => 0.05*(1-t) + 0.012, 8, 10);
+G.wingF = [W.F1, W.F2, W.F3].map(F => tubeGeo(line(W.E, F), t => 0.028*(1-t) + 0.008, 6, 8));
+
+// ---------------- scene drawing ----------------
+let drawList = [];
+const put = (g, m, mt) => drawList.push({ g, m, mt });
+const SPH = (m, mt) => put(G.sphere, m, mt);
+
+function buildFrame(st) {
+  drawList = [];
+  const t = st.time;
+  const root = X(M.T(0, st.bodyY + Math.sin(t*st.bobSpeed)*st.bobAmp, 0), M.RY(st.yaw), M.RX(st.lean), M.RZ(Math.sin(t*0.9)*0.025 + st.bank));
+
+  // ---- body ----
+  SPH(X(root, M.T(0,-0.62,0), M.S(0.58,0.62,0.5)), RED);
+  SPH(X(root, M.T(0,-0.78,0.18), M.S(0.44,0.4,0.36)), RED_D);
+  put(G.cyl, X(root, M.T(0,-0.08,0), M.S(0.3,0.25,0.3)), BLACK);
+  // arc reactor
+  const chest = X(root, M.T(0,-0.42,0.47), M.RX(-0.28));
+  const pulse = st.glow * (st.working ? 0.75 + 0.25*Math.sin(t*9) : 1);
+  put(G.ring, X(chest, M.S(0.16,0.16,0.16)), cyan(pulse));
+  SPH(X(chest, M.S(0.14,0.14,0.03)), BLACK);
+  put(G.thinRing, X(chest, M.T(0,0,0.02), M.S(0.085,0.085,0.085)), cyan(pulse*0.9));
+  SPH(X(chest, M.T(0,0,0.025), M.S(0.04,0.04,0.015)), cyan(pulse*1.2));
+
+  // ---- arms & legs (right side, then mirrored) ----
+  for (const sx of [1, -1]) {
+    const side = X(root, M.S(sx,1,1));
+    const arm = X(side, M.T(0.56,-0.32,0.03), M.RZ(0.12 + Math.sin(t*1.3 + sx)*st.armSwing), M.RX(-0.15));
+    SPH(X(arm, M.S(0.17,0.17,0.17)), RED);
+    put(G.ring, X(arm, M.T(0.13,0,0), M.RY(Math.PI/2), M.S(0.1,0.1,0.1)), cyan(st.glow*0.85));
+    SPH(X(arm, M.T(0.06,-0.28,0.04), M.S(0.12,0.2,0.13)), RED);
+    SPH(X(arm, M.T(0.07,-0.5,0.07), M.S(0.09,0.08,0.09)), BLACK);
+    for (const cx of [-0.05, 0, 0.05]) put(G.cone, X(arm, M.T(0.07+cx,-0.55,0.11), M.RX(Math.PI*0.9), M.S(0.022,0.08,0.022)), BLACK);
+
+    const leg = X(side, M.T(0.28,-1.08,0.03));
+    SPH(X(leg, M.S(0.2,0.25,0.21)), RED);
+    put(G.ring, X(leg, M.T(0.19,0.08,0), M.RY(Math.PI/2), M.S(0.11,0.11,0.11)), cyan(st.glow*0.85));
+    SPH(X(leg, M.T(0,-0.27,0.08), M.S(0.16,0.1,0.24)), RED_D);
+    for (const cx of [-0.07, 0, 0.07]) put(G.cone, X(leg, M.T(cx,-0.3,0.3), M.RX(Math.PI/2), M.S(0.03,0.08,0.03)), BLACK);
+  }
+
+  // ---- tail ----
+  const tail = X(root, M.T(0,-0.95,-0.32), M.RY(Math.sin(t*1.1)*st.tailSwing), M.RX(Math.sin(t*0.8)*0.05), M.T(0,0.95,0.32));
+  put(G.tail, tail, RED);
+  tailSpikes.forEach(s => put(G.cone, X(tail, M.T(...s.pos), M.S(s.s*0.6,s.s*1.6,s.s*0.6)), BLACK));
+
+  // ---- wings ----
+  for (const sx of [1, -1]) {
+    const flap = Math.sin(t*st.flapSpeed + (sx > 0 ? 0 : 0.15))*st.flapAmp;
+    const wing = X(root, M.S(sx,1,1), M.T(0.34,-0.18,-0.36), M.RY(0.32 + st.fold*1.0), M.RZ(0.3 + flap), M.RX(-0.1), M.S(1.35,1.35,1.35));
+    put(G.wingLead1, wing, RED);
+    put(G.wingLead2, wing, RED);
+    G.wingF.forEach(g => put(g, wing, BLACK));
+    SPH(X(wing, M.S(0.1,0.1,0.1)), BLACK);
+    SPH(X(wing, M.T(...W.E), M.S(0.08,0.08,0.08)), RED);
+    put(G.wingSkin, X(wing, M.T(0,0,-0.005)), cyan(0.5*st.glow + 0.3));
+  }
+  // tail flame (transparent, drawn late)
+  const flameBase = X(tail, M.T(...tailEnd), alignY(tailDir));
+  for (const [ax, az, sc] of [[0,0,1], [0.5,0.2,0.75], [-0.5,-0.2,0.75]]) {
+    const flick = 1 + Math.sin(t*12 + ax*5)*0.12;
+    put(G.cone, X(flameBase, M.RX(az), M.RZ(ax), M.S(0.07*sc, 0.3*sc*flick, 0.07*sc)), cyan(st.glow*0.9 + 0.25));
+  }
+
+  // ---- head ----
+  const head = X(root, M.T(0,0.55,0), M.RY(st.headYaw), M.RX(st.headPitch + st.lookPitch), M.RZ(st.headTilt));
+  SPH(X(head, M.S(0.85,0.82,0.82)), RED);
+  SPH(X(head, M.T(0,-0.06,0.5), M.S(0.66,0.5,0.42)), VISOR);
+  for (const sx of [1, -1]) {
+    const hs = X(head, M.S(sx,1,1));
+    put(G.horn, hs, BLACK);
+    put(G.hornStripe, hs, cyan(st.glow*0.95));
+    // ear pod + fin
+    put(G.cyl, X(hs, M.T(0.82,-0.04,0.02), M.RZ(Math.PI/2), M.S(0.21,0.1,0.21)), RED_D);
+    put(G.ring, X(hs, M.T(0.88,-0.04,0.02), M.RY(Math.PI/2), M.S(0.15,0.15,0.15)), cyan(st.glow*0.8));
+    put(G.cone, X(hs, M.T(0.78,0.2,-0.08), M.RZ(-1.05), M.RX(-0.2), M.S(0.11,0.36,0.05)), RED);
+    // eye
+    const eye = X(hs, M.T(0.25,-0.04,0.885), M.RY(0.33));
+    const open = st.eyeOpen;
+    put(G.thinRing, X(eye, M.S(0.19,0.21*Math.max(open,0.25),0.19)), cyan(st.glow*0.55));
+    SPH(X(eye, M.S(0.15,0.18*open,0.05)), cyan(st.glow*1.05));
+    SPH(X(eye, M.T(0,0,0.02), M.S(0.085,0.1*open,0.045)), cyan(st.glow*0.6));
+    SPH(X(eye, M.T(-0.05*sx,0.065*open,0.045), M.S(0.04,0.04*open,0.02)), WHITE(0.9*st.glow + 0.1));
+  }
+}
+
+// ---------------- render ----------------
+function render(st) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(cv.clientWidth*dpr), h = Math.round(cv.clientHeight*dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0,0,0,0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  gl.uniformMatrix4fv(U.P, false, M.persp(0.52, w/h, 0.1, 50));
+  const view = X(M.T(0, EMBED ? 0.05 : -0.05, EMBED ? -11.5 : -8.0), M.RX(0.14));
+  buildFrame(st);
+
+  const opaque = drawList.filter(d => d.mt.alpha >= 1), clear = drawList.filter(d => d.mt.alpha < 1);
+  for (const [list, depthWrite] of [[opaque, true], [clear, false]]) {
+    gl.depthMask(depthWrite);
+    for (const d of list) {
+      const mv = M.mul(view, d.m);
+      gl.uniformMatrix4fv(U.MV, false, mv);
+      gl.uniformMatrix3fv(U.N, false, normalMat(mv));
+      gl.uniform3fv(U.col, d.mt.col); gl.uniform3fv(U.emi, d.mt.emi);
+      gl.uniform1f(U.spec, d.mt.spec); gl.uniform1f(U.shin, d.mt.shin);
+      gl.uniform1f(U.metal, d.mt.metal); gl.uniform1f(U.alpha, d.mt.alpha); gl.uniform1f(U.rim, d.mt.rim);
+      gl.bindBuffer(gl.ARRAY_BUFFER, d.g.vb); gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, d.g.nb); gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.g.ib);
+      gl.drawElements(gl.TRIANGLES, d.g.count, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+  gl.depthMask(true);
+}
+
+// ================================================================
+// Behaviour: sleep / idle / awake / working
+// ================================================================
+const MOODS = {
+  sleep:   { eyeOpen:0.1, glow:0.35, bobAmp:0.025, bobSpeed:1.2, fold:0.85, flapAmp:0.03, flapSpeed:1.5, headPitch:0.28, headTilt:0.12, bodyY:-0.12, armSwing:0.02, tailSwing:0.06 },
+  idle:    { eyeOpen:1,   glow:0.8,  bobAmp:0.035, bobSpeed:1.6, fold:0.3,  flapAmp:0.08, flapSpeed:2.0, headPitch:0.0,  headTilt:0.0,  bodyY:-0.04, armSwing:0.05, tailSwing:0.18 },
+  flying:  { eyeOpen:1.05,glow:0.95, bobAmp:0.06,  bobSpeed:4.0, fold:0.0,  flapAmp:0.55, flapSpeed:10,  headPitch:-0.05,headTilt:0.0,  bodyY:0.04,  armSwing:0.15, tailSwing:0.45 },
+  awake:   { eyeOpen:1.1, glow:1.0,  bobAmp:0.1,   bobSpeed:2.6, fold:0.0,  flapAmp:0.38, flapSpeed:7,   headPitch:-0.05,headTilt:0.0,  bodyY:0.05,  armSwing:0.12, tailSwing:0.3 },
+  working: { eyeOpen:1.1, glow:1.0,  bobAmp:0.12,  bobSpeed:3.2, fold:0.0,  flapAmp:0.5,  flapSpeed:11,  headPitch:-0.05,headTilt:0.0,  bodyY:0.08,  armSwing:0.18, tailSwing:0.4 },
+  /* STUDY_TEACHER_PATCH */
+  teaching:{ eyeOpen:1.1, glow:1.0,  bobAmp:0.05,  bobSpeed:2.0, fold:0.15, flapAmp:0.12, flapSpeed:3,   headPitch:0.0,  headTilt:0.0,  bodyY:0.02,  armSwing:0.5,  tailSwing:0.3 },
+  listening:{ eyeOpen:1.15,glow:0.9,  bobAmp:0.04,  bobSpeed:1.6, fold:0.2,  flapAmp:0.08, flapSpeed:2.4, headPitch:-0.04,headTilt:0.12, bodyY:0.0,   armSwing:0.08, tailSwing:0.2 }
+};
+const params = new URLSearchParams(location.search);
+let mood = params.get("mood") || "idle";
+// Inside the dashboard sphere: spin slowly, mood comes from the dashboard.
+let EMBED = params.has("embed");
+window.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.embed) EMBED = true;
+  if (d.mood) mood = d.mood;
+  if (typeof d.spin === "number") spinSpeed = d.spin;
+  if (typeof d.yawDelta === "number") spinAngle += d.yawDelta;  /* DASH3D_PATCH: drag to spin */
+});
+let spinSpeed = 0.6, spinAngle = 0;
+let working = false;
+const st = Object.assign({ time:0, yaw:0, headYaw:0, lean:0, bank:0, lookPitch:0, working:false }, MOODS.idle);
+const move = { moving:false, vx:0, lx:0, ly:0 };
+let nextBlink = 2, blinkT = -1;
+
+const TIPS = {
+  sleep: "Click me!",
+  launching: "Starting...",
+  idle: "Hey JARVIS?",
+  flying: "Hey JARVIS?",
+  awake: "JARVIS open",
+  working: "Working..."
+};
+
+// Text drawn on a second canvas (so it can be part of the window shape).
+const ov = document.getElementById("ov"), og = ov.getContext("2d");
+let hover = false;
+cv.addEventListener("pointerenter", () => hover = true);
+cv.addEventListener("pointerleave", () => hover = false);
+function drawOverlay() {
+  const w = cv.width, h = cv.height, dpr = window.devicePixelRatio || 1;
+  if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
+  og.clearRect(0, 0, w, h);
+  og.save(); og.scale(dpr, dpr);
+  const cw = w/dpr, ch = h/dpr;
+  if (mood === "sleep") {
+    for (let i = 0; i < 3; i++) {
+      const q = (st.time/3 + i/3) % 1;
+      og.globalAlpha = Math.sin(q*Math.PI);
+      og.font = `700 ${12 - i*2}px Segoe UI, sans-serif`;
+      og.fillStyle = "#8ff0ff";
+      og.fillText(i ? "z" : "Z", cw*0.64 + q*16, ch*0.36 - q*26);
+    }
+    og.globalAlpha = 1;
+  }
+  if (hover || mood === "launching") {
+    const text = TIPS[mood] || "";
+    og.font = "700 10px Segoe UI, sans-serif";
+    og.textAlign = "center"; og.textBaseline = "top";
+    og.fillStyle = "#9ff3ff"; og.fillText(text, cw/2, 2);
+  }
+  og.restore();
+}
+
+// Tell Python the pet's outline so the window is cut to that shape.
+let lastShape = 0, lastKey = "";
+function sendShape() {
+  const a = api(); if (!a) return;
+  const w = cv.width, h = cv.height, step = 2;
+  const px = new Uint8Array(w*h*4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const od = og.getImageData(0, 0, w, h).data;
+  const runs = [];
+  for (let y = 0; y < h; y += step) {
+    const gy = h - 1 - y; let x0 = -1;
+    for (let x = 0; x <= w; x++) {
+      const on = x < w && (px[(gy*w + x)*4 + 3] > 170 || od[(y*w + x)*4 + 3] > 150);
+      if (on && x0 < 0) x0 = x;
+      else if (!on && x0 >= 0) { runs.push(y, x0, x); x0 = -1; }
+    }
+  }
+  if (menu.style.display === "block") {
+    const r = menu.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    for (let y = Math.floor(r.top*d); y < r.bottom*d; y += step) runs.push(y, Math.floor(r.left*d), Math.ceil(r.right*d));
+  }
+  const key = runs.join(",");
+  if (key === lastKey) return;
+  lastKey = key;
+  a.set_shape(runs, w, h);
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  st.time += dt;
+  const target = MOODS[mood === "launching" ? "idle" : mood] || MOODS.idle;
+  const k = 1 - Math.exp(-dt*4);
+  for (const key in target) st[key] += (target[key] - st[key])*k;
+  st.working = mood === "working";
+
+  // Gentle 3D turning so the pet always feels alive.
+  if (EMBED) {
+    spinAngle += dt*spinSpeed;
+    st.yaw = spinAngle; st.headYaw = Math.sin(st.time*0.7)*0.15; st.lookPitch = 0; st.lean = 0; st.bank = 0;
+    if (mood === "teaching" || mood === "listening") {
+      // Teacher: look between the student and the board, nod while talking.
+      const tt = st.time;
+      const toBoard = mood === "teaching" ? (Math.sin(tt*0.45) > 0.2 ? -0.75 : -0.15) : -0.1;
+      st.yaw += (toBoard - st.yaw)*(1 - Math.exp(-dt*3));
+      st.headYaw = st.yaw*0.3 + Math.sin(tt*1.3)*0.08;
+      st.lookPitch = mood === "teaching" ? Math.sin(tt*7)*0.07 + Math.sin(tt*2.3)*0.04 : 0;
+      st.lean = mood === "teaching" ? 0.06 : 0;
+      spinAngle = st.yaw;
+    }
+  } else {
+  const flying = mood === "flying";
+  const k5 = 1 - Math.exp(-dt*5);
+  const yawGoal = flying ? 1.0*Math.sign(move.vx || 1)
+                : mood === "sleep" ? -0.2
+                : move.lx*0.35 + Math.sin(st.time*0.3)*0.06;
+  st.yaw += (yawGoal - st.yaw)*k5;
+  st.headYaw += ((flying || mood === "sleep" ? 0 : move.lx*0.45) - st.headYaw)*k5;
+  st.lookPitch += ((flying || mood === "sleep" ? 0 : move.ly*0.3) - st.lookPitch)*k5;
+  st.lean += ((flying ? 0.22 : 0) - st.lean)*k5;
+  st.bank += ((flying ? -0.12*Math.sign(move.vx || 1) : 0) - st.bank)*k5;
+  }
+
+  // Blinking (not while asleep).
+  let eye = st.eyeOpen;
+  if (mood !== "sleep") {
+    if (blinkT < 0 && st.time > nextBlink) blinkT = 0;
+    if (blinkT >= 0) {
+      blinkT += dt;
+      eye *= Math.max(0.08, Math.abs(Math.cos(Math.min(1, blinkT/0.18)*Math.PI)));
+      if (blinkT > 0.18) { blinkT = -1; nextBlink = st.time + 2.5 + Math.random()*3; }
+    }
+  }
+  if (mood === "launching") eye *= 0.6 + 0.4*Math.abs(Math.sin(st.time*8));
+  const saved = st.eyeOpen; st.eyeOpen = eye;
+  render(st);
+  st.eyeOpen = saved;
+  drawOverlay();
+  if (now - lastShape > 110) {
+    lastShape = now;
+    try { sendShape(); } catch (e) { if (!window._shapeErr && api()) { window._shapeErr = 1; api().js_log("shape error: " + e); } }
+  }
+}
+function frame(now) {
+  try { loop(now); } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ================================================================
+// Talking to Python (jarvis_pet.py)
+// ================================================================
+let apiReady = false;
+const api = () => (apiReady && window.pywebview && window.pywebview.api) || null;
+
+async function poll() {
+  const a = api();
+  if (!a) return;
+  try {
+    const s = await a.get_state();
+    if (!s.running) mood = s.launching ? "launching" : "sleep";
+    else if (/PROCESSING|THINKING|WORKING/i.test(s.status || "")) mood = "working";
+    else if (s.moving) mood = "flying";
+    else if (s.dashboard) mood = "awake";
+    else mood = "idle";
+    move.moving = !!s.moving; move.vx = s.vx || 0; move.lx = s.lx || 0; move.ly = s.ly || 0;
+  } catch (e) {}
+}
+window.addEventListener("pywebviewready", () => { apiReady = true; poll(); setInterval(poll, 150); });
+
+// Click = open/start JARVIS.  Hold and move = drag the pet.
+let down = null, dragging = false;
+cv.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  hideMenu();
+  down = { x: e.screenX, y: e.screenY }; dragging = false;
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  if (!down) return;
+  if (!dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) {
+    dragging = true;
+    api() && api().drag_start();
+  }
+  if (dragging && api()) api().drag_move();
+});
+cv.addEventListener("pointerup", e => {
+  if (!down) return;
+  const wasDrag = dragging; down = null; dragging = false;
+  try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+  if (!api()) return;
+  if (wasDrag) api().drag_end();
+  else { if (mood === "sleep") mood = "launching"; api().clicked(); }
+});
+
+// Right-click menu
+const menu = document.getElementById("menu");
+function hideMenu() { menu.style.display = "none"; }
+document.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (EMBED) return;
+  menu.style.display = "block";
+  menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 4) + "px";
+  menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 4) + "px";
+});
+menu.addEventListener("pointerdown", e => e.stopPropagation());
+menu.addEventListener("click", e => {
+  const a = e.target.dataset.a; hideMenu();
+  if (!a || !api()) return;
+  if (a === "open") api().clicked();
+  if (a === "stop") api().stop_jarvis();
+  if (a === "quit") api().quit_pet();
+});
+window.addEventListener("blur", hideMenu);
+</script>
+</body>
+</html>

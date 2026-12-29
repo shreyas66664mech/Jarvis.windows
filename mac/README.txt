@@ -1,4 +1,4 @@
-J.A.R.V.I.S. for Mac, version 1.12
+J.A.R.V.I.S. for Mac, version 1.13
 ==================================
 1. Unzip this folder and keep the files together.
 2. Double-click  Start JARVIS for Mac.command

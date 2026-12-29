@@ -12,12 +12,14 @@ from urllib.parse import quote
 import memory_db as MEM
 import jarvis_extras as EXTRAS
 import jarvis_power as POWER
+import jarvis_three as THREE                # THREE_V113: the two talk, Number Three, questions on paper
+import jarvis_music as MUSIC                # STRING_V113: the string in the air
 
 BASE = Path(__file__).resolve().parent
 OFFLINE = [False]                       # tests: behave as if there were no internet
 LAST = {"answer": "", "at": 0.0, "place": "", "rest": "", "rest_at": 0.0, "plan": {}}
 THINK = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]      # measured: the first answers a hard question in about 5 s
-LOOK = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+LOOK = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]
 RULES = ("How to speak: this is read aloud. Give the answer in the first sentence. At most two short sentences, about 30 words. Plain spoken words: no lists, no markdown, "
          "no web addresses, no symbols, no emoji. Never repeat the question. No filler. If you are not sure, say so in a few words. Use the language of the owner. ")
 
@@ -43,8 +45,8 @@ The way to a place. target = the place, or home, office, college. reply = "".
 
 save_place:
 target = home, office, college, school, gym or hostel. message = its address or name. reply = "".
-"""
-ACTIONS = ("look", "think", "radio", "brightness", "directions", "save_place")
+""" + THREE.PROMPT + MUSIC.PROMPT
+ACTIONS = ("look", "think", "radio", "brightness", "directions", "save_place") + THREE.ACTIONS + MUSIC.ACTIONS
 PLACES = "home|house|office|work|college|school|gym|hostel|tuition"
 SECRET = re.compile(r"\b(password|pass word|passcode|pin (code|number)|my pin|otp|cvv|card number|account number|aadhaa?r)\b")
 
@@ -439,7 +441,7 @@ def vision(t):
                 or re.fullmatch(r"what (is|does|are) (this|these) (object|thing|sign|fruit|plant|flower|animal|insect|symbol|label)s?( say| mean)?", t))
 
 
-def shoot():
+def shoot(big=False):
     """one sharp, well lit picture as JPEG, or None. It stays in memory."""
     import cv2
     hand = getattr(_main(), "HAND", None)
@@ -447,7 +449,7 @@ def shoot():
         return None
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
     try:
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920 if big else 1280); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080 if big else 720)
         best, end = None, time.time() + 1.6                    # the first pictures are dark and blurred: take the sharpest of the later ones
         n = 0
         while time.time() < end or n == 0 and time.time() < end + 3:
@@ -583,6 +585,14 @@ def plan(text):
     if s and (s.screen_command(t) or s.clip_command(t) or s.focus_command(t)):      # the screen, copied text and the focus timer have their own tools
         return None
     out = None
+    xm = MUSIC.plan(t)                                         # STRING_V113
+    if xm:
+        LAST["plan"] = {"agent": "music", "urgency": 1, "ms": round((time.perf_counter() - t0) * 1000, 1), "job": xm}
+        return LAST["plan"]
+    x3 = THREE.plan(t)                                         # THREE_V113
+    if x3:
+        LAST["plan"] = {"agent": "three", "urgency": 1, "ms": round((time.perf_counter() - t0) * 1000, 1), "job": x3}
+        return LAST["plan"]
     c = edge(t)
     if c:
         out = ("edge", c, 2 if c["tool"] == "emergency" else 1)
@@ -636,6 +646,10 @@ def handle(text, say=None):
             return None
         _log(f"{p['agent']}, urgency {p['urgency']}, {p['ms']} ms")
         a, j = p["agent"], p["job"]
+        if a == "music":                                       # STRING_V113
+            return MUSIC.run(j, say)
+        if a == "three":                                       # THREE_V113
+            return THREE.run(j[0], j[1], say)
         return (run_edge(j, say) if a == "edge" else run_memory(j[0], j[1], say) if a == "memory" else _parallel(j, say) if a == "parallel"
                 else run_vision(j, say) if a == "vision" else run_deep(j, say))
     except Exception as e:
@@ -646,6 +660,10 @@ def act(action, target, message, heard, say):
     """Gemini understood a free sentence: hand it to the right agent. None = nothing fits."""
     x = str(target or "").strip().casefold()
     try:
+        if action in MUSIC.ACTIONS:                            # STRING_V113
+            return MUSIC.act(action, target, message, heard, say)
+        if action in THREE.ACTIONS:                            # THREE_V113
+            return THREE.act(action, target, message, heard, say)
         if action == "look":
             return run_vision(str(target or heard), say)
         if action == "think":

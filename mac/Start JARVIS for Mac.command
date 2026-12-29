@@ -1,5 +1,5 @@
 #!/bin/bash
-# J.A.R.V.I.S. for Mac 1.12: starts the helper and opens the JARVIS page in Chrome.
+# J.A.R.V.I.S. for Mac 1.13: starts the helper and opens the JARVIS page in Chrome.
 cd "$(dirname "$0")" || exit 1
 SITE="https://shreyas66664mech.github.io/Jarvis.windows/"
 if ! xcode-select -p >/dev/null 2>&1 && ! [ -x /opt/homebrew/bin/python3 ] && ! [ -x /usr/local/bin/python3 ]; then

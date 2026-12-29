@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""J.A.R.V.I.S. for Mac, version 1.12: the helper that lets the JARVIS website control THIS Mac.
+"""J.A.R.V.I.S. for Mac, version 1.13: the helper that lets the JARVIS website control THIS Mac.
 
 Safety:
 - it listens only on 127.0.0.1 (this Mac), never on the network or the internet
@@ -28,7 +28,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 PORT = 8770
-VERSION = "1.12"
+VERSION = "1.13"
 HOME = Path.home()
 DATA = HOME / "Library" / "Application Support" / "JARVIS"
 ALLOWED = {"https://shreyas66664mech.github.io"}

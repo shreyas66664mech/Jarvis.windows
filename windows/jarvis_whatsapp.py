@@ -72,7 +72,13 @@ class App:
                 u.SendMessageTimeoutW(W.HWND(h), 0x3D, 0, o, 2, 800, ctypes.byref(r))
         q = self.eyes.call(op="look", hwnds=p, timeout=12) if p else {}
         self.texts = q.get("texts", []) or []
-        return q.get("items", []) or []
+        items = q.get("items", []) or []
+        for x in items:                                         # LONG_V113: the list cuts a text at 300 letters
+            if x["t"] == "Edit" and int(x.get("vl") or 0) > len(str(x.get("v") or "")):
+                v = self.eyes.call(op="act", id=x["i"], how="value", timeout=8)
+                if v.get("v"):
+                    x["v"] = v["v"]
+        return items
 
     def press(self, item):
         return self.eyes.call(op="act", id=item["i"], how="press", timeout=8)
@@ -437,6 +443,7 @@ def to_me(text):
             while time.time() < end and not any(x["t"] == "Edit" and x["n"].startswith("Search or start") for x in a.look()):
                 time.sleep(.3)
             time.sleep(1)                                       # while the page still changes, WhatsApp ignores the link
+            cleared = False
             os.startfile(link); begin = time.time(); end = begin + 20
             while time.time() < end:
                 time.sleep(.5)
@@ -444,6 +451,10 @@ def to_me(text):
                 box = [x for x in it if x["t"] == "Edit" and norm(x.get("v")) == norm(text)]
                 send = [x for x in it if x["t"] == "Button" and x["n"].strip() == "Send"]
                 mine = [x for x in it if x["t"] == "Button" and x["n"].strip().startswith("Contact info") and x["n"].strip().endswith("(You)") and re.sub(r"\D", "", x["n"]) == num]
+                old = [x for x in it if x["t"] == "Edit" and x["n"].startswith("Type a message to") and norm(x.get("v")).startswith("JARVIS: I called you") and norm(x.get("v")) != norm(text)]
+                if mine and old and not cleared and a.ready("Type a message to", 3):      # LONG_V113: JARVIS's own note that was never sent
+                    cleared = True; A.keys("ctrl+a"); time.sleep(.1); A.keys("backspace"); time.sleep(.6)
+                    os.startfile(link); begin = time.time(); end = begin + 15; continue
                 if not mine and tried == 1 and time.time() - begin > 7:      # never twice into an open chat: the text would be added again
                     tried = 2; os.startfile(link); continue
                 if len(box) == 1 and len(send) == 1 and mine:

@@ -8,11 +8,11 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 
 | Get it | Version | Size | Link |
 |---|---|---|---|
-| 💻 **Windows PC** (controls the whole computer) | **1.12** | 884 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.12/JARVIS_PC_v1.12.zip) |
-| 📱 **Android app** | **1.12** | 130 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) |
-| 🍎 **iPhone and iPad** | **1.12** | — | [Open in Safari](https://shreyas66664mech.github.io/Jarvis.windows/), then *Add to Home Screen* |
-| 🖥️ **Mac and MacBook** | **1.12** | small | [**⬇ Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) + the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in Chrome |
-| 🌐 **Website** (no install, for a computer) | **1.12** | — | [Open the website](https://shreyas66664mech.github.io/Jarvis.windows/) |
+| 💻 **Windows PC** (controls the whole computer) | **1.13** | 884 MB | [**⬇ Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.13/JARVIS_PC_v1.13.zip) |
+| 📱 **Android app** | **1.13** | 130 MB | [**⬇ Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) |
+| 🍎 **iPhone and iPad** | **1.13** | — | [Open in Safari](https://shreyas66664mech.github.io/Jarvis.windows/), then *Add to Home Screen* |
+| 🖥️ **Mac and MacBook** | **1.13** | small | [**⬇ Mac helper**](https://shreyas66664mech.github.io/Jarvis.windows/mac/JARVIS_for_Mac.zip) + the [website](https://shreyas66664mech.github.io/Jarvis.windows/) in Chrome |
+| 🌐 **Website** (no install, for a computer) | **1.13** | — | [Open the website](https://shreyas66664mech.github.io/Jarvis.windows/) |
 
 ---
 
@@ -29,6 +29,10 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 - **Five agents:** a router, offline laptop control, the camera ("What am I holding?"), deep thinking and code, and a private memory. See [windows/AGENTS_LAPTOP.md](windows/AGENTS_LAPTOP.md).
 - **Closes all apps, shuts down or restarts** by voice. It asks first when work may be unsaved. "Cancel shutdown" stops it. It never takes your Windows password.
 - **Knows its owner** by voice and face, with a guest mode.
+- **Music mode:** "open music mode" turns the camera into an instrument. Pull glowing strings between your hands and strum them, or play a six-string guitar with 12 chords. One hand picks the chord, the other strums. 12 instruments, from guitar and sitar to piano and drums. HOW IT WORKS on its screen shows every hand sign.
+- **Laptop and phone talk to each other:** "Discuss with my phone if I should study now or later." Both think for themselves on a full-screen hologram, Number Three gives the verdict, and JARVIS calls you with the result.
+- **Number Three guards the laptop:** "Number Three, guard my laptop." If somebody comes, it speaks to them and calls your phone. "Who came?" tells you later. The pictures stay on your laptop.
+- **Solves a question on paper:** hold it in front of the camera and say "solve this question". It is explained step by step on the study board.
 - **Study mode, hand gestures, eye care, reminders, reading aloud,** YouTube with ad skip, and a desktop robot.
 
 **What the phone and calling features need**
@@ -49,8 +53,8 @@ JARVIS's brain is Google Gemini. Every user needs their **own free key**.
 ---
 
 ## 💻 Install on a Windows PC (Windows 10 or 11)
-1. Click [**Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.12/JARVIS_PC_v1.12.zip) and wait for the 884 MB file.
-2. Right-click `JARVIS_PC_v1.12.zip` → **Extract All…** → **Extract**. Any folder works, even a pen drive.
+1. Click [**Download for Windows**](https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.13/JARVIS_PC_v1.13.zip) and wait for the 884 MB file.
+2. Right-click `JARVIS_PC_v1.13.zip` → **Extract All…** → **Extract**. Any folder works, even a pen drive.
 3. Open the new `JARVIS` folder and double-click **`START JARVIS.exe`**.
    - If Windows shows *"Windows protected your PC"*: click **More info** → **Run anyway**. (This appears for any new app that isn't from a big company.)
 4. The first time, paste your **Gemini key** when JARVIS asks.
@@ -77,7 +81,7 @@ Lost your phone? Say "forget my phone" to the laptop. It works only with the own
 
 ## 📱 Install on an Android phone
 The Android app has its own page: [JARVIS.siri](https://github.com/shreyas66664mech/JARVIS.siri).
-1. On the phone, open this page and tap [**Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) (version 1.12, 130 MB).
+1. On the phone, open this page and tap [**Download APK**](https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk) (version 1.13, 130 MB).
 2. Open the downloaded **JARVIS.apk** (from the notification or the *Downloads* app).
 3. If the phone says *"For your security, your phone is not allowed to install unknown apps"*: tap **Settings** → turn on **Allow from this source** → go back.
 4. Tap **Install**. On the home screen, the app is called **Assistant**. Open it.
@@ -162,6 +166,9 @@ To keep it like an app: Chrome/Edge menu → **Install app** (or tap **⬇ GET J
 | Study | "study mode on" → "teach me Newton's laws" |
 | Reading and health | "read this to me", "eye care mode on", "how long have I used the laptop today" |
 | Reminders | "remind me in 10 minutes to drink water", "set an alarm for 6 am" |
+| Music mode (PC) | "open music mode" → "change to piano", "E minor chord", "clear the strings", "stop music mode" |
+| Laptop and phone together (PC) | "discuss with my phone if ...", "Number Three, guard my laptop", "who came?" |
+| A question on paper (PC) | "solve this question" |
 | Hand gestures (PC) | "hand mode on" → JARVIS teaches every sign with pictures |
 | Stop | "go" hides the dashboard · "okay stop Jarvis" / "Jarvis take rest" switches it off |
 
@@ -172,7 +179,8 @@ Modes (guest, study, hand, eye care…) are changed **only by the owner's voice*
 ## Privacy
 - Your Gemini key, voice print, face print, contacts, notes and memory stay **only on your device**.
 - The downloads contain **no personal data** from anyone.
-- Only your spoken or typed question is sent to Google Gemini to get an answer.
+- Your spoken or typed question goes to Google Gemini to get an answer. So does a picture from the camera or the screen, but only when you ask about it.
+- Messages between your phone and laptop are locked with your own key (AES-GCM) before they leave. They travel through the free relay ntfy.sh, with ntfy.adminforge.de as a spare.
 
 ## Problems?
 | Problem | Fix |
@@ -184,7 +192,7 @@ Modes (guest, study, hand, eye care…) are changed **only by the owner's voice*
 | It doesn't obey me | Record your voice again (PC: `Record My Voice.bat`; web: "learn my voice"). |
 
 ## For developers
-- `windows/`: source of the PC version, 1.12.
+- `windows/`: source of the PC version, 1.13.
 - Website: `index.html` + `jarvis_core.js`, `jarvis_v6.js`, `voice_engine.js`, `jarvis_final.js`, `face_auth.js`, `install.js`, `jarvis_names.js`, `apple.js`, `apple_plus.js` and `apple_bar.js` (iPhone, iPad, Mac).
 - `mac/`: source of the Mac helper. `tests/`: its tests, which also run on a Mac at GitHub.
 - PC automation from the website: run `windows/Start Website Bridge.bat` (listens only on this computer, 127.0.0.1:8770), then say *"automation mode on"*.

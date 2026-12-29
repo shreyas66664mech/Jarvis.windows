@@ -1,4 +1,4 @@
-// J.A.R.V.I.S. for Mac 1.12: the see-through window for the bar. Started by jarvis_mac.py: osascript -l JavaScript jarvis_bar.js <folder> <state file>
+// J.A.R.V.I.S. for Mac 1.13: the see-through window for the bar. Started by jarvis_mac.py: osascript -l JavaScript jarvis_bar.js <folder> <state file>
 // It only draws. Clicks go through it to the app below, and it ends when the helper ends.
 ObjC.import("Cocoa"); ObjC.import("WebKit"); ObjC.import("unistd");
 function text(p) { const s = $.NSString.stringWithContentsOfFileEncodingError($(p), $.NSUTF8StringEncoding, null); return s.isNil() ? "" : s.js; }

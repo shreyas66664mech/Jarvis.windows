@@ -36,6 +36,11 @@ def close_bar():
     B["log"]("DIAG: bar closed")
 
 
+def away(p):
+    """COUNCIL_V113: hidden while this program (the hologram) runs; None = back"""
+    S["away"] = p
+
+
 def is_open():
     return S["open"]
 
@@ -150,7 +155,7 @@ def picture():
             line, mine = str(b.last_user or ""), True
         out = {"t": now, "open": S["open"], "portal": S["portal"], "open_t": S["open_t"], "shut_t": S["shut_t"], "dash": bool(b and b.dashboard_visible),
                "mode": mode, "mic": min(1.0, v.get("mic", 0) / 3000.0) if heard else 0.0, "speaking": S["speaking"], "line": line[:200], "mine": mine,
-               "stay": S["stay"], "name": NAMES.bot(), "work": "WORKING" in status,
+               "away": bool(S.get("away") and S["away"].poll() is None), "stay": S["stay"], "name": NAMES.bot(), "work": "WORKING" in status,
                "guest": bool(getattr(b, "guest", False))}      # PILL_V1: the colour
         if c:
             k = len(c["steps"])

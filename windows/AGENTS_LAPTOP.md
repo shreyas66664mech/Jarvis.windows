@@ -1,6 +1,6 @@
 # Laptop JARVIS: the five agents
 
-Part of version 1.12. The phone app has its own copy: [JARVIS.siri](https://github.com/shreyas66664mech/JARVIS.siri/blob/main/docs/AGENTS.md).
+Part of version 1.13. The phone app has its own copy: [JARVIS.siri](https://github.com/shreyas66664mech/JARVIS.siri/blob/main/docs/AGENTS.md).
 
 | Agent | Needs internet | Say |
 |---|---|---|

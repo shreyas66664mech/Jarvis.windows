@@ -16,6 +16,8 @@ import jarvis_power as POWER
 BASE = Path(__file__).resolve().parent
 LINK = BASE / "phone_link.json"
 RELAY = "https://ntfy.sh/"
+SPARE, _FULL = "https://ntfy.adminforge.de/", [0.0]      # allowed by the owner on 29 Dec 2026; "" = no second relay
+#              # TWO_LINES: the first gives 250 messages a day; until when it is full
 PARTIAL = (".crdownload", ".part", ".opdownload", ".partial")
 YES = re.compile(r"^(yes|yeah|yep|ok|okay|sure|do it|go ahead|haan|houdu)\b")
 
@@ -60,24 +62,34 @@ class Line:
         if self.web is None:
             self.web = requests.Session()                      # FAST_V1: one open connection for all messages: each answer arrives sooner
         body = self.lock(way, data)                            # made once: when a message arrives twice, the other side knows it already
-        for wait in (0, 0.2, 2, 5):
+        for n, wait in enumerate((0, 0.2, 2, 5)):
             time.sleep(wait)
+            two = bool(SPARE) and self.relay == RELAY and (time.time() < _FULL[0] or n % 2)        # TWO_LINES
             try:
-                r = self.web.post(self.relay + self.topics[way], data=body, timeout=10, headers=POWER.UA)
+                r = self.web.post((SPARE if two else self.relay) + self.topics[way], data=body, timeout=10, headers=POWER.UA)
                 if r.status_code == 200:
                     return True
                 _log(f"relay says {r.status_code}")
+                if r.status_code == 429 and not two:
+                    _FULL[0] = time.time() + 3600
+                    if not SPARE:
+                        return False                            # trying again does not help today
             except requests.RequestException as e:
                 _log("relay: " + type(e).__name__)
         return False
 
     def listen(self, way, got, stop=lambda: False, cap=60):
-        """Calls got(message) for every real, new message. Reconnects by itself."""
+        """Calls got(message) for every real, new message, from both relays. Reconnects by itself."""
+        if SPARE and self.relay == RELAY:
+            threading.Thread(target=self._listen, args=(SPARE, way, got, stop, cap), daemon=True, name="JARVIS-Phone-2").start()
+        self._listen(self.relay, way, got, stop, cap)
+
+    def _listen(self, relay, way, got, stop, cap):
         import requests
         since, wait = str(int(time.time())), 2
         while not stop():
             try:
-                with requests.get(self.relay + self.topics[way] + "/json", params={"since": since}, stream=True,
+                with requests.get(relay + self.topics[way] + "/json", params={"since": since}, stream=True,
                                   timeout=(10, 100), headers=POWER.UA) as r:
                     if r.status_code != 200:
                         _log(f"the relay says {r.status_code}, trying again")
@@ -97,9 +109,10 @@ class Line:
                             m = self.unlock(way, e.get("message", ""))
                         except Exception:
                             _log("a message with a wrong key was thrown away"); continue
-                        if m["m"] in _SEEN or abs(time.time() * 1000 - m["t"]) > 180000:
-                            continue
-                        _SEEN.append(m["m"]); del _SEEN[:-500]
+                        with _LOCK:
+                            if m["m"] in _SEEN or abs(time.time() * 1000 - m["t"]) > 180000:
+                                continue
+                            _SEEN.append(m["m"]); del _SEEN[:-500]
                         if stop():                              # OWNERLINK_V1: nothing more from a phone that is not the owner any more
                             return
                         try:
@@ -247,6 +260,9 @@ def _from_phone(m):
     if m.get("k") == "paired":                                 # NAMES_PATCH: the phone scanned the code
         import jarvis_connect
         jarvis_connect.paired(m); return
+    if m.get("k") == "duo":                                    # THREE_V113: the phone's part of the talk
+        import jarvis_three
+        jarvis_three.from_phone(json.loads(m.get("text") or "{}")); return
     if m.get("k") in ("allow", "deny"):                        # OWNERLINK_V1: jarvis_gate hears these itself
         return
     if m.get("k") == "dial":                                   # PHONE_ORDERS_PATCH: the owner wants to talk to this laptop

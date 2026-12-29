@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import jarvis_bar_link as L
 
-VERSION = "1.12"
+VERSION = "1.13"
 u32, g32, k32 = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32", use_last_error=True)
 CYAN, CYAN2 = (255, 59, 59), (255, 96, 90)          # PILL_V1: red for the owner
 
@@ -553,7 +553,7 @@ class Show:
         now = time.time()
         dt, self.last = min(0.1, now - self.last), now
         st = self.link.get()
-        if not L.fresh(st) or st.get("dash"):
+        if not L.fresh(st) or st.get("dash") or st.get("away"):
             self.a.hide(); self.b.hide(); self.k = self.ck = 0.0; self.spot = None
             return 0.1
         if tint(bool(st.get("guest"))):

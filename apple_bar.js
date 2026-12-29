@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S. 1.12 for iPhone, iPad and Mac: "Hey Jarvis" opens the small bar at the top, not the dashboard.
+/* J.A.R.V.I.S. 1.13 for iPhone, iPad and Mac: "Hey Jarvis" opens the small bar at the top, not the dashboard.
    Mac: the helper shows it over all apps (when automation mode is on). iPhone and iPad: at the top of the JARVIS page, because Apple allows no layer over other apps.
    While JARVIS explains something, the bar grows into a card. "Go" closes it. */
 (() => {

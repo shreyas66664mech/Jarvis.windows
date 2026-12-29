@@ -1,10 +1,10 @@
 /* INSTALL_PATCH: "Get JARVIS" button — easy install for Android (APK), Windows PC (zip) and "install as app".
    Voice/typed: "download jarvis", "install jarvis", "get jarvis app" opens it. */
 (() => {
-  const V = { android: "1.12", pc: "1.12", web: "1.12", apple: "1.12" };
+  const V = { android: "1.13", pc: "1.13", web: "1.13", apple: "1.13" };
   const MACZIP = "mac/JARVIS_for_Mac.zip";
   const APK = "https://github.com/shreyas66664mech/JARVIS.siri/releases/latest/download/JARVIS.apk";
-  const PC = "https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.12/JARVIS_PC_v1.12.zip";
+  const PC = "https://github.com/shreyas66664mech/Jarvis.windows/releases/download/v1.13/JARVIS_PC_v1.13.zip";
   const RELEASES = "https://github.com/shreyas66664mech/Jarvis.windows/releases/latest";
   const inApp = !!window.AJ;
   const ua = navigator.userAgent;

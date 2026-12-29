@@ -119,6 +119,7 @@ RUNTIME_ROOT = BASE / "WebView2Runtime"
 MODELS = [
     "gemini-3.1-flash-lite",   # fastest (measured)
     "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",   # once more: the free service is often slow for one question and quick for the next
     "gemini-3.6-flash"
 ]
 
@@ -170,7 +171,7 @@ KEYS = {
 
 PROMPT = """
 You are JARVIS, an intelligent personal voice assistant.
-Your version is JARVIS 1.12 for Windows PC (Android app 1.12). If asked your version, say 1.12.
+Your version is JARVIS 1.13 for Windows PC (Android app 1.13). If asked your version, say 1.13.
 
 You must understand spoken English, Kannada, Kannada mixed with
 English, Hindi, Tamil, Telugu, Malayalam and other Indian languages.
@@ -3608,6 +3609,12 @@ def main():
 
                     if event == "wake" and CALL.lost() and owner_ok():      # CHECK_1228: the phone is gone, the owner is here
                         CALL.over_now()
+                    if ROUTER.THREE.guarding() and not CALL.ears_closed() and owner_ok() and ROUTER.THREE.owner_here():      # THREE_V113: the owner is back
+                        continue
+                    if ROUTER.THREE.talking() and not ALARM["on"]:       # THREE_V113: the two talk: only the owner's stop counts
+                        if is_stop(LOCAL_STT.get("text", "")) and owner_ok():
+                            ROUTER.THREE.stop_duo(); _SPEECH_CANCEL.set(); time.sleep(.3); _SPEECH_CANCEL.clear(); speak("Okay, we stop.")
+                        continue
                     if CALL.ears_closed() and not ALARM["on"]:             # CALL_EARS_PATCH: said to the phone, not to the room
                         log_error("DIAG: call: the room microphone is ignored during a call")
                         continue

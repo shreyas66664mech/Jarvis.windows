@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S. 1.12: the small black bar at the top, the card it grows into, and the circle of light the robot jumps through.
+/* J.A.R.V.I.S. 1.13: the small black bar at the top, the card it grows into, and the circle of light the robot jumps through.
    Drawing only: it reads nothing and sends nothing. Used twice: over all apps on a Mac (jarvis_bar.js) and inside the page on iPhone and iPad.
    const v = JarvisBar(canvas, {top}); v.set({open, mode, line, mine, say, card, pet}) */
 function JarvisBar(canvas, opt) {
@@ -63,7 +63,7 @@ function JarvisBar(canvas, opt) {
       let x = x0 + r.x; if (r.head && r.t.startsWith(r.head)) { g.fillStyle = col(CY, a); g.fillText(r.head, x, top + r.y); x += g.measureText(r.head).width; g.fillStyle = col(r.color, a); g.fillText(r.t.slice(r.head.length), x, top + r.y); }
       else { g.fillStyle = col(r.color, a); g.fillText(r.t, x, top + r.y); }
     }
-    g.font = `400 ${8.5 * u}px ${MONO}`; g.fillStyle = col([112, 128, 138], f); g.fillText(`${name.toUpperCase()} v1.12 // ${n > 1 ? `STEP ${at + 1} OF ${n} // ` : ""}${S.mode === 3 ? "SPEAKING" : "READY"}`, x0 + 20 * u, top + ch - 11 * u);
+    g.font = `400 ${8.5 * u}px ${MONO}`; g.fillStyle = col([112, 128, 138], f); g.fillText(`${name.toUpperCase()} v1.13 // ${n > 1 ? `STEP ${at + 1} OF ${n} // ` : ""}${S.mode === 3 ? "SPEAKING" : "READY"}`, x0 + 20 * u, top + ch - 11 * u);
   }
 
   /* ---------- the circle of light and the flying lines ---------- */

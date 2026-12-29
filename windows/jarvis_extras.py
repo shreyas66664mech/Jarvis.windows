@@ -133,6 +133,10 @@ def open_any_app(name):
     name = re.sub(r"[^\w .+-]", "", str(name or "")).strip()
     if not name:
         return ""
+    import jarvis_fast                                  # FAST_V1: the list is already in memory
+    fast = jarvis_fast.open_app(name)
+    if fast:
+        return fast
     ps = ("$a = Get-StartApps | Where-Object { $_.Name -like '*%s*' } | Sort-Object { $_.Name.Length } | Select-Object -First 1; "
           "if ($a) { Start-Process ('shell:AppsFolder\\' + $a.AppID); $a.Name }") % name.replace("'", "")
     try:

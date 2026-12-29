@@ -420,7 +420,7 @@ class Pet:
                         except (OSError, ValueError, KeyError):
                             pass
                     return at[1]
-                line.listen("ph", lambda m: self.phone_knock(line, m), new)
+                line.listen("ph", lambda m: self.phone_knock(line, m), new, cap=8)
                 jarvis_call._LINE[0] = None
                 line = jarvis_call.line()
         except Exception:
@@ -428,9 +428,16 @@ class Pet:
 
     def phone_knock(self, line, m):
         """Only messages locked with the owner's secret key come here. A running JARVIS answers by itself."""
-        if m.get("k") != "dial" or jarvis_running() or abs(time.time() * 1000 - m["t"]) > 60000:
+        if m.get("k") != "dial" or abs(time.time() * 1000 - m["t"]) > 60000:
             return
         door = str(m.get("d"))[:64]
+        if jarvis_running():                             # FAST_V1: it may still be starting and not hear the phone yet
+            def later():
+                time.sleep(3)                            # a running JARVIS has answered by now, and the phone ignores this
+                line.send("pc", {"k": "wake", "d": door})
+            if not m.get("q"):
+                threading.Thread(target=later, daemon=True).start()
+            return
         if m.get("q"):                                   # "is my laptop on?" only asks, it starts nothing
             line.send("pc", {"k": "shut", "d": door})
             return

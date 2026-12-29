@@ -30,6 +30,8 @@ import jarvis_call as CALL  # CALL_PATCH: "call me when it's finished"
 import jarvis_router as ROUTER  # ROUTER_PATCH: five agents and the traffic control
 import jarvis_names as NAMES  # NAMES_PATCH: the names of the owner and of JARVIS
 import jarvis_connect as CONNECT  # NAMES_PATCH: the code that connects the phone
+import jarvis_fast as FAST  # FAST_V1: quick answers
+FAST.quiet_output()
 _multi_before_power = AGENT.multi
 AGENT.multi = lambda text: not NAMES.match(text) and not CALL.wants(text) and not ROUTER.wants(text) and not POWER.wants(text) and _multi_before_power(text)
 
@@ -224,8 +226,8 @@ target = exact contact name from INSTAGRAM_LIST.
 message = complete message, in the language the user wants to send.
 
 call:
-Make a phone call.
-target = exact contact name from CONTACT_LIST.
+Make a phone call. Contacts are kept in CONTACT_LIST, not in an app on the screen: "open contacts, see if Ravi is there and call him" is one call to Ravi.
+target = exact contact name from CONTACT_LIST. If the person is not in the list, use answer and say that this contact is not there.
 
 reminder:
 Set a reminder or a timer.
@@ -588,6 +590,8 @@ def _speaker_reader(proc, lines):
 def speak_windows(text):
     """Speak with one kept-open Windows voice. Never waits forever."""
     global _SPEAKER
+    if FAST.VOICE.say(" ".join(str(text or "").split()), _SPEECH_CANCEL.is_set):      # FAST_V1: the voice inside JARVIS
+        return
     line = " ".join(str(text or "").split())
     limit = 8 + len(line) / 6          # generous time for long sentences
     with _SPEAKER_LOCK:
@@ -1038,6 +1042,8 @@ def wait_for_wake(wake, commands, stop_event):
                 pass
 
             frame = mic.read(1280)[0][:, 0]
+            if _BARGE["pending"]:                              # FAST_V1: the owner talked over the greeting
+                return ("wake", float(np.median(levels)) if levels else 0.0)
             levels.append(loud(frame))
 
             boosted = np.clip(
@@ -1406,9 +1412,36 @@ def daily_briefing(bridge):
     if bridge.guest or MEM.get("last_briefing") == today:
         return
     MEM.put("last_briefing", today)                        # BAR_V112: the bar shows it, not the dashboard
-    text = PRO.briefing_text(reminders=list_reminders())
+    box = queue.Queue()
+    threading.Thread(target=lambda: box.put(PRO.briefing_text(reminders=list_reminders())), daemon=True).start()
+    return box
+
+
+def say_greeting(bridge, box):
+    """FAST_V1: spoken while JARVIS already listens; "Hey Jarvis" stops it."""
+    try:
+        text = box.get(timeout=6)
+    except queue.Empty:
+        text = "JARVIS online."
+    if _CALLED.is_set():                                       # the owner already asked something: answering goes first
+        return
     bridge.update_state(message=text, status="SYSTEM ACTIVE // BRIEFING")
     speak(text)
+    bridge.update_state(status="SYSTEM ACTIVE // LISTENING")
+
+
+_CALLED = threading.Event()
+
+
+def hush():
+    """FAST_V1: the owner called while a message from the background is spoken"""
+    _CALLED.set()
+    if VOICE_VIZ["speaking"]:
+        _SPEECH_CANCEL.set()
+        end = time.time() + 2
+        while VOICE_VIZ["speaking"] and time.time() < end:
+            time.sleep(0.03)
+        _SPEECH_CANCEL.clear()
 
 
 def auto_ok(action, target=""):
@@ -1974,71 +2007,9 @@ def listen(noise):
 # GEMINI REQUEST
 # ============================================================
 
-import concurrent.futures as _cf
-_ASK_POOL = _cf.ThreadPoolExecutor(max_workers=6)
-
-
-def ask(client, contents, **config):
-    """FAST_TIMEOUT2_PATCH: if Gemini is slow (5 s), send a second copy and use whichever answers first."""
-    first = _ASK_POOL.submit(_ask_once, client, contents, **config)
-    try:
-        return first.result(timeout=3)
-    except _cf.TimeoutError:
-        log_error("DIAG: Gemini slow after 3s; asking a second model")
-    second = _ASK_POOL.submit(_ask_once, client, contents, _start=1, **config)      # AGENT_SPEED_PATCH
-    pending, last = {first, second}, None
-    end = time.time() + 12
-    while pending and time.time() < end:
-        done, pending = _cf.wait(pending, timeout=max(0.1, end - time.time()), return_when=_cf.FIRST_COMPLETED)
-        for fut in done:
-            if fut.exception() is None:
-                return fut.result()
-            last = fut.exception()
-    raise last or TimeoutError("Gemini did not answer in time")
-
-
-def _ask_once(client, contents, _start=0, **config):
-    last = None
-    _ask_t0 = time.time()
-
-    for model in list(MODELS[_start:]) + list(MODELS[:_start]):
-        try:
-            try:
-                # Fast answers: ask Gemini not to think for long.
-                response = client.models.generate_content(
-                    model=model,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        **config,
-                        thinking_config=types.ThinkingConfig(
-                            thinking_level="minimal"
-                        )
-                    )
-                )
-            except Exception as fast_error:
-                if "INVALID_ARGUMENT" not in str(fast_error):
-                    raise
-                response = client.models.generate_content(
-                    model=model,
-                    contents=contents,
-                    config=types.GenerateContentConfig(**config)
-                )
-
-            log_error(f"DIAG: Gemini answered in {time.time() - _ask_t0:.1f}s ({model})")   # SPEED_UP_PATCH
-            return response.text or ""
-
-        except Exception as error:
-            last = error
-            error_text = str(error)
-
-            # AGENT_PATCH: every model has its own free limit, so 429 and timeouts also go to the next model.
-            if not any(
-                code in error_text
-                for code in ("404", "429", "500", "503", "504", "timed out", "imeout")
-            ):
-                break
-
-    raise last
+def ask(client, contents, _single=False, **config):
+    """FAST_V1: a second model is asked after 1.2 s; the first good answer wins (jarvis_fast.py)."""
+    return FAST.race(MODELS, FAST.once(client, types, contents, config), single=_single)
 
 
 def contains_kannada(text):
@@ -2645,7 +2616,10 @@ def _agent_stop_listener(agent):
         if LOCAL_STT["model"] is None:
             return
         from vosk import KaldiRecognizer
-        rec = KaldiRecognizer(LOCAL_STT["model"], RATE, '["stop", "jarvis stop", "stop it", "cancel", "[unk]"]')
+        if CALL.RUN["remote"]:                              # FAST_V1: the owner is on the phone, not in this room
+            return
+        rec = KaldiRecognizer(LOCAL_STT["model"], RATE)     # FAST_V1: all words, so that a noise is not taken for "stop"
+        rec.SetWords(True)
         with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=1280) as mic:
             while agent.running and not agent.stopped():
                 frame = mic.read(1280)[0][:, 0]
@@ -2653,10 +2627,10 @@ def _agent_stop_listener(agent):
                     rec.Reset()
                     continue
                 if rec.AcceptWaveform(np.ascontiguousarray(frame).tobytes()):
-                    text = json.loads(rec.Result()).get("text", "")
+                    text = FAST.really_stop(json.loads(rec.Result()))      # FAST_V1
                 else:
-                    text = json.loads(rec.PartialResult()).get("partial", "")
-                if re.search(r"\b(stop|cancel)\b", text):
+                    continue
+                if text:
                     agent.stop("the word " + text)
     except Exception as error:
         log_error("DIAG: agent stop listener failed: " + repr(error))
@@ -2698,6 +2672,14 @@ AGENT.SCREEN.CARE = _care
 
 
 def do(client, cmd, contacts, noise):
+    """FAST_V1: the work begins while JARVIS still says what it does"""
+    try:
+        return _do(client, cmd, contacts, noise)
+    finally:
+        FAST.talked()
+
+
+def _do(client, cmd, contacts, noise):
 
     action = str(cmd.get("action") or "").lower().strip()
 
@@ -2707,7 +2689,7 @@ def do(client, cmd, contacts, noise):
     if action == "youtube" and re.fullmatch(r"((hey|ok|okay|please|now|jarvis) )*(open|launch|start) (the |my )?you ?tube( app| website| now| please)*", _h):
         action, target = "app", "youtube"                     # "open YouTube" means open it, not play music
         cmd.update(action=action, target=target, reply="Opening YouTube.", lang="en-IN", reply_en="")
-    elif action in ("app", "settings", "control", "website", "google") and AGENT.multi(cmd.get("heard")):
+    elif action in ("app", "settings", "control", "website", "google") and not cmd.get("_instant") and AGENT.multi(cmd.get("heard")):
         action, target = "agent", str(cmd.get("heard"))
         cmd.update(action=action, target=target, reply="Okay, I'm on it.", lang="en-IN", reply_en="")
 
@@ -2733,11 +2715,11 @@ def do(client, cmd, contacts, noise):
 
     ROUTER.learn(action, reply)                                    # ROUTER_PATCH: for "save that"
 
-    if action not in ("whatsapp", "instagram", "stop") and CALL.wants(cmd.get("heard")):               # CALL_PATCH
+    if action not in ("whatsapp", "instagram", "stop") and not cmd.get("_instant") and CALL.wants(cmd.get("heard")):               # CALL_PATCH
         log_error("DIAG: call -> " + str(CALL.handle(cmd.get("heard"), speak)))
         return
 
-    if action not in ("whatsapp", "instagram", "call", "stop") and POWER.wants(cmd.get("heard")):      # POWER_PATCH
+    if action not in ("whatsapp", "instagram", "call", "stop") and not cmd.get("_instant") and POWER.wants(cmd.get("heard")):      # POWER_PATCH
         log_error("DIAG: power -> " + str(POWER.handle(cmd.get("heard"), speak)))
         return
 
@@ -2828,7 +2810,10 @@ def do(client, cmd, contacts, noise):
         reply = english = ""
     elif action == "help":
         reply, english = "Here is everything I can do.", ""
-    speak(reply, lang, english)
+    if action in ("app", "youtube", "website", "google", "control", "media") and not CALL.RUN["remote"]:      # FAST_V1
+        FAST.talk(lambda r=reply, l=lang, e=english: speak(r, l, e))
+    else:
+        speak(reply, lang, english)
 
     if action == "google":
 
@@ -3345,6 +3330,7 @@ def main():
 
     def assistant_worker():
         log_error("DIAG: assistant worker started")
+        FAST.start(log_error)                                      # FAST_V1
         bridge.guest = guest_mode()
         try:
             _BRIDGE[0] = bridge  # UPGRADES_V1_PATCH
@@ -3358,7 +3344,7 @@ def main():
             client = genai.Client(api_key=api_key(),                       # FAST_TIMEOUT_PATCH: never wait long
                                   http_options=types.HttpOptions(timeout=10000))   # FAST_TIMEOUT2_PATCH: 10 s is Google's minimum
             CLIENT = client
-            BAR.start(bridge, VOICE_VIZ, lambda p: ask(client, p, response_mime_type="application/json"), log_error)      # BAR_V112
+            BAR.start(bridge, VOICE_VIZ, lambda p: ask(client, p, _single=True, response_mime_type="application/json"), log_error)      # BAR_V112
             start_reminder_thread(reminder_due, log=log_error)
             POWER.start()                                          # POWER_PATCH: daily routines
             CALL.start(bridge)                                     # CALL_PATCH: the line to the phone
@@ -3368,7 +3354,7 @@ def main():
                 bridge.perm_card = False
                 log_error("DIAG: automation question without a microphone: " + str(error))
             start_memory_and_watcher(client, bridge)
-            daily_briefing(bridge)
+            greeting = daily_briefing(bridge)                      # FAST_V1: it is put together meanwhile
             bridge._hand = HAND
             HAND.on_show = lambda: stop_alarm() if ALARM["on"] else bridge.show_dashboard()
             bridge._on_alarm_stop = stop_alarm
@@ -3438,6 +3424,15 @@ def main():
                     status=status
                 )
 
+            HEARD_LOCAL = "The user said (recognised on this computer, may contain small spelling mistakes): "
+
+            def ask_ahead(text, contents):
+                """FAST_V1: only when a first question about the meaning is asked anyway; then both travel at the same time."""
+                if CALL.MEANING.needed(text) and not NAMES.match(text) and not ROUTER.plan(text):
+                    MEM_QUERY[0] = text
+                    context = system_context()
+                    FAST.ahead(text, lambda: ask(client, contents, system_instruction=context, response_mime_type="application/json"))
+
             def process_typed(text):
                 cleaned = str(text or "")
                 trusted = cleaned.startswith("\x01")      # sent by one of the owner's workflows
@@ -3493,7 +3488,16 @@ def main():
                     start_lesson(client, bridge, cleaned)
                     return
 
-                if AGENT.multi(cleaned):                                # AGENT_PATCH
+                quick_cmd = FAST.instant(cleaned, APPS, "" if bridge.guest else NAMES.owner())      # FAST_V1: no internet needed
+                if quick_cmd:
+                    bridge.update_state(user=cleaned, status="SYSTEM ACTIVE // WORKING")
+                    history.append(f"User: {cleaned} | JARVIS: {quick_cmd['reply']}")
+                    do(client, quick_cmd, contacts, 0.0)
+                    update_dashboard(cleaned, quick_cmd, "SYSTEM ACTIVE // LISTENING")
+                    return
+
+                ask_ahead(cleaned, cleaned)
+                if not FAST.for_people(cleaned) and AGENT.multi(cleaned):      # AGENT_PATCH
                     history.append("User: " + cleaned)
                     do(client, {"heard": cleaned, "action": "agent", "target": cleaned, "reply": "Okay, I'm on it.",
                                 "lang": "en-IN"}, contacts, 0.0)
@@ -3514,7 +3518,7 @@ def main():
                 )
 
                 MEM_QUERY[0] = cleaned
-                raw = ask(
+                raw = FAST.take(cleaned) or ask(
                     client,
                     cleaned,
                     system_instruction=system_context(),
@@ -3557,10 +3561,11 @@ def main():
             NAMES.start(log_error, lambda t: bridge.update_state(message=t))      # NAMES_PATCH
             _auth_set("guest" if bridge.guest else "pending")       # OWNER_AUTH_PATCH
             threading.Thread(target=owner_face_check, args=(bridge,), daemon=True).start()
-            speak(
-                "JARVIS online.",
-                "en-IN"
-            )
+            if greeting:                                           # FAST_V1
+                threading.Thread(target=say_greeting, args=(bridge, greeting), daemon=True).start()
+            else:
+                speak("JARVIS online.", "en-IN")
+            log_error("DIAG: ready")
 
             while not stop_event.is_set():
                 log_error("DIAG: assistant loop cycle started")
@@ -3590,6 +3595,7 @@ def main():
                     if event == "wake":
                         noise_level[0] = payload
                         noise = payload
+                        hush()                                 # FAST_V1
                         if not dash_open.is_set():
                             BAR.open_bar()                     # BAR_V112: the bar at the top, not the dashboard
                         bridge.update_state(
@@ -3653,7 +3659,17 @@ def main():
                         bridge.update_state(user=local_text, message="Yes?", status="SYSTEM ACTIVE // LISTENING")
                         speak("Yes?")
                         continue
-                    if local_text and not bridge.study and AGENT.multi(local_text):             # AGENT_PATCH
+                    quick_cmd = FAST.instant(local_text, APPS, "" if bridge.guest else NAMES.owner()) if local_text and not bridge.study else None      # FAST_V1
+                    if quick_cmd:
+                        log_error("DIAG: instant: " + quick_cmd["action"])
+                        bridge.update_state(user=local_text, status="SYSTEM ACTIVE // WORKING")
+                        history.append(f"User: {local_text} | JARVIS: {quick_cmd['reply']}")
+                        do(client, quick_cmd, contacts, noise)
+                        update_dashboard(local_text, quick_cmd, "SYSTEM ACTIVE // LISTENING")
+                        continue
+                    if local_text and not bridge.study:
+                        ask_ahead(local_text, [HEARD_LOCAL + local_text, "Reply with the JSON object only."])
+                    if local_text and not bridge.study and not FAST.for_people(local_text) and AGENT.multi(local_text):             # AGENT_PATCH
                         bridge.update_state(user=local_text, status="SYSTEM ACTIVE // WORKING")
                         history.append("User: " + local_text)
                         do(client, {"heard": local_text, "action": "agent", "target": local_text,
@@ -3683,10 +3699,9 @@ def main():
                             bridge.update_state(user=local_text,
                                                 status="SYSTEM ACTIVE // PROCESSING")
                         MEM_QUERY[0] = local_text
-                        raw = ask(
+                        raw = (FAST.take(local_text) if local_text else None) or ask(
                             client,
-                            [("The user said (recognised on this computer, may contain "
-                              "small spelling mistakes): " + local_text)
+                            [(HEARD_LOCAL + local_text)
                              if local_text else audio,
                              "Reply with the JSON object only."],
                             system_instruction=system_context(),

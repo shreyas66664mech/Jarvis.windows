@@ -38,7 +38,7 @@ class Line:
         self.key, self.relay = key, relay
         name = lambda way: "jv" + hmac.new(key, ("topic " + way).encode(), hashlib.sha256).hexdigest()[:40]
         self.topics = {"pc": name("pc"), "ph": name("ph")}
-        self.on, self.mine = False, False
+        self.on, self.mine, self.web = False, False, None
 
     def gone(self):
         """OWNERLINK_V1: another phone is the owner now, so this line is over"""
@@ -57,10 +57,13 @@ class Line:
 
     def send(self, way, data):
         import requests
-        for wait in (0, 2, 5):
+        if self.web is None:
+            self.web = requests.Session()                      # FAST_V1: one open connection for all messages: each answer arrives sooner
+        body = self.lock(way, data)                            # made once: when a message arrives twice, the other side knows it already
+        for wait in (0, 0.2, 2, 5):
             time.sleep(wait)
             try:
-                r = requests.post(self.relay + self.topics[way], data=self.lock(way, data), timeout=10, headers=POWER.UA)
+                r = self.web.post(self.relay + self.topics[way], data=body, timeout=10, headers=POWER.UA)
                 if r.status_code == 200:
                     return True
                 _log(f"relay says {r.status_code}")

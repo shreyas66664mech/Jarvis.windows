@@ -100,11 +100,11 @@ def _get(url, timeout=6):
 
 def weather_text():
     try:
-        g = json.loads(_get("https://get.geojs.io/v1/ip/geo.json", 5))
+        g = json.loads(_get("https://get.geojs.io/v1/ip/geo.json", 2))
         url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code"
                "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1"
                % (g["latitude"], g["longitude"]))
-        w = json.loads(_get(url))
+        w = json.loads(_get(url, 2.5))                 # FAST_V1: the greeting does not wait for the weather
         cur, day = w["current"], w["daily"]
         rain = day.get("precipitation_probability_max", [0])[0] or 0
         return (f"In {g.get('city', 'your area')} it is {cur["temperature_2m"]:.0f} degrees, "

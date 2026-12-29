@@ -23,7 +23,7 @@ SYSTEM = """You find out what the owner of a laptop assistant called JARVIS mean
 slightly wrong, and it may be in English, Kannada or a mix. Judge the MEANING, never the exact words. Return ONLY this JSON object:
 {"call":"none|now|timer|done","task":"","minutes":0,"about":"","command":""}
 
-"call": does the owner want JARVIS (this laptop) to reach the OWNER on the owner's own phone?
+"call": does the owner want JARVIS (this laptop) to reach the OWNER on the owner's own phone? When the sentence has no wish at all to be reached (called, rung, buzzed, pinged, told, informed), it is ALWAYS "none": "finish up everything and switch the machine off" is no call, its "command" is close all apps and shut down.
 - "done": reach the owner when a piece of work is finished. Any wording: give me a ring once it's over, let me know when it is ready, buzz my phone after
   that, inform me on my mobile, I'm leaving, tell me when it's complete, get back to me when finished.
 - "timer": reach the owner after some time or at a clock time. "minutes" = minutes from now, "about" = what it is about.
@@ -94,6 +94,11 @@ def _log(m):
 def _worth(text):
     t = str(text or "").strip()
     return 5 < len(t) <= 400 and not PLAIN.match(t)
+
+
+def needed(text):
+    """FAST_V1: will this sentence be asked about at all?"""
+    return _worth(text) and bool(FEATURE.search(text) or CALLING.search(text))
 
 
 def call(text):

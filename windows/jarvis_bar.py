@@ -20,7 +20,19 @@ import jarvis_bar_link as L
 
 VERSION = "1.12"
 u32, g32, k32 = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32", use_last_error=True)
-CYAN, CYAN2 = (34, 211, 238), (125, 236, 250)
+CYAN, CYAN2 = (255, 59, 59), (255, 96, 90)          # PILL_V1: red for the owner
+
+
+def tint(guest):
+    """PILL_V1: red = the owner, blue = guest mode. True when the colour changed"""
+    global CYAN, CYAN2
+    new = ((30, 144, 255), (96, 176, 255)) if guest else ((255, 59, 59), (255, 96, 90))
+    if new[0] == CYAN:
+        return False
+    CYAN, CYAN2 = new
+    return True
+
+
 FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 
 
@@ -268,8 +280,9 @@ class Face:
 
     def __init__(self, s, screen_w):
         self.s = s
-        self.w = int(min(560 * s, screen_w * 0.62)) & ~1
-        self.h = int(44 * s)
+        self.w = int(min(420 * s, screen_w * 0.5)) & ~1                          # the open card
+        self.h = int(32 * s)
+        self.small = int(140 * s) & ~1                                          # PILL_V1: the pill
         self.pad = int(10 * s)
         self.cache = {}
 
@@ -289,12 +302,10 @@ class Face:
         W, HH = w + 2 * p, h + 2 * p
         im = Image.new("RGBA", (W * 2, HH * 2), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        r = int(min(15 * s, w / 2, h / 2) * 2)
+        r = int(min(self.h / 2, w / 2, h / 2) * 2)
         for i in range(p, 0, -1):                                                # a soft shadow
             d.rounded_rectangle((2 * p - i * 2, 2 * p - i * 2, 2 * (p + w) + i * 2, 2 * (p + h) + i * 2), r + i * 2, fill=(0, 6, 10, int(70 * (1 - i / p) ** 2)))
-        d.rounded_rectangle((2 * p, 2 * p, 2 * (p + w) - 1, 2 * (p + h) - 1), r, fill=(8, 9, 12, 255), outline=(26, 58, 68, 255) if head else (18, 24, 30, 255), width=max(2, int(s * 1.6)))
-        if head:
-            d.rounded_rectangle((2 * p, 2 * p, 2 * (p + w) - 1, 2 * (p + self.h) - 1), r, fill=(9, 11, 14, 255), outline=(38, 66, 76, 255), width=max(2, int(s * 1.6)))
+        d.rounded_rectangle((2 * p, 2 * p, 2 * (p + w) - 1, 2 * (p + h) - 1), r, fill=(8, 9, 12, 255), outline=(24, 26, 31, 255), width=max(2, int(s * 1.6)))
         return im.resize((W, HH), Image.LANCZOS)
 
     @staticmethod
@@ -308,7 +319,7 @@ class Face:
         s, p = self.s, self.pad
         n = self.h
         img = np.zeros((n, n, 3), np.uint8)
-        cx, cy = n * 0.44, n / 2
+        cx, cy = n * 0.52, n / 2
         for i in (-1, 0, 1):
             if mode == "listen":
                 v = 0.42 + min(1, mic * 2.2) * (0.5 + 0.5 * math.sin(t * 17 + i * 2.1))
@@ -317,32 +328,41 @@ class Face:
             elif mode == "think":
                 v = 0.40 + 0.5 * max(0, math.sin(t * 6 - i * 1.1))
             else:
-                v = 0.44 + 0.04 * math.sin(t * 2 + i)
-            hh = n * 0.29 * max(0.18, min(1.0, v)) * 0.95
-            line(img, [(cx + i * 5.2 * s, cy - hh), (cx + i * 5.2 * s, cy + hh)], dim(CYAN2, k * (1 if mode != "idle" else 0.8)), 1.5 * s)
-        g = light(img, 3.4 * s)
+                v = 0.62
+            hh = n * 0.24 * max(0.18, min(1.0, v))
+            line(img, [(cx + i * 6 * s, cy - hh), (cx + i * 6 * s, cy + hh)], dim(CYAN, k), 2.3 * s)
+        g = cv2.add(img, cv2.convertScaleAbs(cv2.GaussianBlur(img, (0, 0), 2.6 * s), alpha=0.8))
         x = int(p + 3 * s) if x is None else int(x - n / 2)
         x = max(0, min(f.shape[1] - n, x))
         f[p:p + n, x:x + n, :3] = cv2.add(f[p:p + n, x:x + n, :3], g)
 
-    def bar(self, t, st, open_k=1.0):
-        w = max(self.h, int(self.w * open_k)) & ~1
-        f = self.keep(("bar", w), lambda: self.done(self.panel(w, self.h, False))).copy()
-        mode = st.get("mode", "idle")
-        self.bars(f, t, mode, st.get("mic", 0), x=self.pad + self.h / 2 if open_k < 0.35 else None)
-        text = " ".join(str(st.get("line") or "").split())
-        if text and open_k >= 1:
+    def words(self, st):
+        return " ".join(str(st.get("line") or "").split())
+
+    def want(self, st):
+        """PILL_V1: how wide the pill wants to be: small, and only as wide as the words need"""
+        text = self.words(st)
+        if not text:
+            return self.small
+        return self.keep(("want", text), lambda: int(max(self.small, min(self.w, width(text, "body", 13 * self.s) + self.h * 1.9))) & ~1)
+
+    def bar(self, t, st, open_k=1.0, wide=None):
+        goal = self.want(st)
+        full = goal if wide is None else wide
+        w = max(self.h, int(full * open_k)) & ~1
+        f = self.done(self.glass(w, self.h, False)) if w not in (self.small, goal) else self.keep(("bar", w), lambda: self.done(self.glass(w, self.h, False))).copy()
+        self.bars(f, t, st.get("mode", "idle"), st.get("mic", 0), x=self.pad + self.h / 2 if open_k < 0.35 else None)
+        text = self.words(st)
+        if text and open_k >= 1 and w == goal:
             me = bool(st.get("mine"))
-            self.lay(f, self.keep(("line", text, me), lambda: self.text_line(text, me)), 1.0)
+            self.lay(f, self.keep(("line", text, me), lambda: self.text_line(text, me, w)), 1.0)
         return f
 
-    def text_line(self, text, mine):
+    def text_line(self, text, mine, w):
         s, p = self.s, self.pad
-        im = Image.new("RGBA", (self.w + 2 * p, self.h + 2 * p), (0, 0, 0, 0))
-        px = 14.5 * s
-        room = self.w - self.h * 2.1
-        text = clip(text, "body", px, room)
-        put(ImageDraw.Draw(im), (p + self.h * 1.05 + (room - width(text, "body", px)) / 2, p + self.h / 2 - px * 0.62), text, "body", px, (150, 163, 172, 255) if mine else (226, 240, 245, 255))
+        im = Image.new("RGBA", (w + 2 * p, self.h + 2 * p), (0, 0, 0, 0))
+        px = 13 * s
+        put(ImageDraw.Draw(im), (p + self.h * 1.25, p + self.h / 2 - px * 0.64), clip(text, "body", px, w - self.h * 1.8), "body", px, (150, 163, 172, 255) if mine else (240, 243, 245, 255))
         return self.done(im)
 
     @staticmethod
@@ -357,57 +377,56 @@ class Face:
     def plan(self, card):
         """where every line of text goes, over the whole width; the height follows the text (NAMES_PATCH: no drawing beside it)"""
         s = self.s
-        left = 26 * s
-        room = self.w - left - 24 * s
-        y = self.h + 20 * s
+        left = 20 * s
+        room = self.w - left - 18 * s
+        y = self.h + 6 * s
         out = []
         kind, title = str(card.get("kind") or "EXPLANATION").upper(), str(card.get("title") or "").upper()
-        if width(f"{kind}: {title}", "head", 14.5 * s) <= room:
-            out.append(("head", left, y, [(f"{kind}: ", (240, 247, 250)), (title, CYAN)], -1)); y += 31 * s
+        if width(f"{kind}: {title}", "head", 13.5 * s) <= room:
+            out.append(("head", left, y, [(f"{kind}: ", (240, 247, 250)), (title, CYAN)], -1)); y += 26 * s
         else:
             out.append(("mono", left, y, [(kind, (120, 140, 150))], -1)); y += 17 * s
-            for ln in wrap(title, "head", 15 * s, room, 2):
+            for ln in wrap(title, "head", 13.5 * s, room, 2):
                 out.append(("head", left, y, [(ln, CYAN)], -1)); y += 21 * s
             y += 8 * s
         for i, (name, body) in enumerate(card.get("steps") or []):
             if name:
                 tag = f"STEP {i + 1:02d}: "
-                nm = clip(str(name).upper() + (" —" if body else ""), "head", 13.5 * s, room - 14 * s - width(tag, "head", 13.5 * s))
-                out.append(("step", left + 14 * s, y, [(tag, CYAN), (nm, (240, 247, 250))], i)); y += 18 * s
-            for j, ln in enumerate(wrap(body, "body", 13.5 * s, room - 14 * s, 3 if name else 4)):
-                out.append(("text" if name or j else "dot", left + 14 * s, y, [(ln, (222, 230, 235))], i)); y += 18 * s
-            y += 9 * s
-        return out, int(y + 30 * s)
+                nm = clip(str(name).upper() + (" —" if body else ""), "head", 12.5 * s, room - 14 * s - width(tag, "head", 12.5 * s))
+                out.append(("step", left + 14 * s, y, [(tag, CYAN), (nm, (240, 247, 250))], i)); y += 17 * s
+            for j, ln in enumerate(wrap(body, "body", 12.5 * s, room - 14 * s, 2 if name else 3)):
+                out.append(("text" if name or j else "dot", left + 14 * s, y, [(ln, (222, 230, 235))], i)); y += 17 * s
+            y += 6 * s
+        return out, int(y + 22 * s)
 
     def card_text(self, card, shown, h, foot):
         s, p = self.s, self.pad
         im = Image.new("RGBA", (self.w + 2 * p, h + 2 * p), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        t = f"{self.name} // VISUAL EXPLAINER"
-        put(d, (p + (self.w - width(t, "mono", 10.5 * s)) / 2, p + self.h / 2 - 7 * s), t, "mono", 10.5 * s, (128, 146, 156, 255))
-        t = "SYS.ONLINE"
-        x = p + self.w - 22 * s - width(t, "mono", 10.5 * s)
-        put(d, (x, p + self.h / 2 - 7 * s), t, "mono", 10.5 * s, CYAN + (255,))
+        t = "ONLINE"
+        x = p + self.w - 18 * s - width(t, "mono", 9 * s)
+        put(d, (x, p + self.h / 2 - 6 * s), t, "mono", 9 * s, CYAN + (255,))
         d.ellipse((x - 14 * s, p + self.h / 2 - 3.5 * s, x - 7 * s, p + self.h / 2 + 3.5 * s), fill=CYAN + (255,))
         rows, _ = self.keep(("plan", tag(card)), lambda: self.plan(card))
         for kind, x, y, parts, i in rows:
             if i > shown:
                 continue
-            fk, px = {"head": ("head", 14.5), "mono": ("mono", 10), "step": ("head", 13.5)}.get(kind, ("body", 13.5))
+            fk, px = {"head": ("head", 13.5), "mono": ("mono", 9.5), "step": ("head", 12.5)}.get(kind, ("body", 12.5))
             if kind in ("step", "dot"):
                 d.ellipse((p + x - 11 * s, p + y + 5 * s, p + x - 6.5 * s, p + y + 9.5 * s), fill=CYAN + (255,))
             xx = p + x
             for text, col in parts:
                 put(d, (xx, p + y), text, fk, px * s, col + (255,)); xx += width(text, fk, px * s)
-        put(d, (p + 26 * s, p + h - 24 * s), foot, "mono", 9.5 * s, (112, 128, 138, 255))
+        put(d, (p + 20 * s, p + h - 20 * s), foot, "mono", 8.5 * s, (112, 128, 138, 255))
         return self.done(im)
 
-    def card(self, t, st, card, k, shown, active):
+    def card(self, t, st, card, k, shown, active, wide=None):
         """k 0..1: how far the card is open"""
         full = self.keep(("plan", tag(card)), lambda: self.plan(card))[1]
         s, p = self.s, self.pad
         h = int(self.h + (full - self.h) * k)
-        glass = lambda: self.done(self.panel(self.w, h, h > self.h + 20 * s))
+        w = (int((wide or self.small) + (self.w - (wide or self.small)) * k) if k < 1 else self.w) & ~1
+        glass = lambda: self.done(self.glass(w, h, False))
         fade = max(0.0, k * 2.2 - 1.2)
         n = len(card.get("steps") or [])
         self.name = str(st.get("name") or "JARVIS").upper()
@@ -420,7 +439,8 @@ class Face:
         else:
             f = glass()
             if fade > 0:
-                self.lay(f, text()[:f.shape[0]], fade)
+                x = (self.w - w) // 2
+                self.lay(f, text()[:f.shape[0], x:x + f.shape[1]], fade)
         self.bars(f, t, st.get("mode", "idle"), st.get("mic", 0))
         return f
 
@@ -514,7 +534,8 @@ class Show:
         self.a, self.b = Layer("JARVIS bar"), Layer("JARVIS circle")
         self.spot, self.k, self.ck, self.card, self.topped = None, 0.0, 0.0, None, 0
         self.last = time.time()
-        self.y = int(10 * self.s)
+        self.y = int(6 * self.s)
+        self.wide, self.was = float(self.face.small), None
 
     def pet_spot(self):
         p = self.pet.get()
@@ -535,6 +556,8 @@ class Show:
         if not L.fresh(st) or st.get("dash"):
             self.a.hide(); self.b.hide(); self.k = self.ck = 0.0; self.spot = None
             return 0.1
+        if tint(bool(st.get("guest"))):
+            self.face.cache.clear(); self.was = None
         self.a.secret(bool(st.get("work"))); self.b.secret(bool(st.get("work")))
         goal = (self.sw / 2, self.y + self.face.h / 2)
         moving = False
@@ -584,13 +607,24 @@ class Show:
             self.ck = min(1.0, self.ck + dt / 0.38)
         else:
             self.ck = max(0.0, self.ck - dt / 0.30)
+        goal_w = self.face.want(st)
+        if self.ck <= 0 and self.wide != goal_w:                                # PILL_V1: it glides to its new width
+            gap = goal_w - self.wide
+            self.wide = float(goal_w) if abs(gap) < 3 else self.wide + gap * min(1.0, dt * 14)
+        gliding = self.wide != goal_w and self.ck <= 0
+        still = (st.get("line"), st.get("mine"), CYAN) if self.k >= 1 and self.ck <= 0 and not gliding and not moving and st.get("mode", "idle") == "idle" and self.a.on else None
+        if still is not None and still == self.was:                            # nothing moves: nothing is drawn, it costs nothing
+            if now - self.topped > 2:
+                self.topped = now; self.a.top()
+            return 0.05
+        self.was = still
         if self.ck > 0 and self.card:
-            f = self.face.card(now, st, self.card, L.ease(self.ck), int(self.card.get("shown", 9)), int(self.card.get("now", 0)))
+            f = self.face.card(now, st, self.card, L.ease(self.ck), int(self.card.get("shown", 9)), int(self.card.get("now", 0)), int(self.wide))
         else:
-            f = self.face.bar(now, st, L.ease(self.k) if self.k < 1 else 1.0)
+            f = self.face.bar(now, st, L.ease(self.k) if self.k < 1 else 1.0, int(self.wide) & ~1 if gliding else goal_w)
         self.place(f)
         busy = moving or self.k < 1 or 0 < self.ck < 1 or st.get("mode") in ("speak", "listen", "think") or self.ck > 0
-        return 0.016 if moving or 0 < self.ck < 1 or self.k < 1 else 0.033 if busy else 0.08
+        return 0.016 if moving or gliding or 0 < self.ck < 1 or self.k < 1 else 0.033 if busy else 0.08
 
     def circle(self, e, grown, gone, _):
         if e < 0 or e > gone or self.spot is None:

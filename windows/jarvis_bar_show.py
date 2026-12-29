@@ -87,7 +87,7 @@ def clean(o):
 
 def plain(question, text):
     """without the AI: the sentences themselves"""
-    parts = [p.strip() for p in re.split(r"(?<=[.!?।])\s+", str(text)) if p.strip()]
+    parts = [p.strip() for p in re.split(r"(?<=[.!?।])(?<!\b[A-Z]\.)(?<!\b(?:Mr|Dr|Ms|St)\.)(?<!\bMrs\.)\s+", str(text)) if p.strip()]
     while len(parts) > 4:                                       # join short neighbours instead of losing the end
         i = min(range(len(parts) - 1), key=lambda k: len(parts[k]) + len(parts[k + 1]))
         parts[i:i + 2] = [parts[i] + " " + parts[i + 1]]
@@ -150,7 +150,8 @@ def picture():
             line, mine = str(b.last_user or ""), True
         out = {"t": now, "open": S["open"], "portal": S["portal"], "open_t": S["open_t"], "shut_t": S["shut_t"], "dash": bool(b and b.dashboard_visible),
                "mode": mode, "mic": min(1.0, v.get("mic", 0) / 3000.0) if heard else 0.0, "speaking": S["speaking"], "line": line[:200], "mine": mine,
-               "stay": S["stay"], "name": NAMES.bot(), "work": "WORKING" in status}
+               "stay": S["stay"], "name": NAMES.bot(), "work": "WORKING" in status,
+               "guest": bool(getattr(b, "guest", False))}      # PILL_V1: the colour
         if c:
             k = len(c["steps"])
             at = int((now - S["say_t"]) / S["say_len"] * k) if S["speaking"] else k - 1

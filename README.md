@@ -18,7 +18,7 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 
 ## What it can do
 - **Controls the computer by voice:** opens apps, websites, folders and files, clicks what you name, copies and moves files, types, searches, downloads.
-- **"Hey Jarvis" opens only a small bar** at the top of the screen, on Windows, Android and Mac: the robot jumps through a circle of light, three lines fly up and the bar opens. When JARVIS explains something, the bar grows into a picture card with the steps. "Go" closes it. "Open the dashboard" still shows the big screen. On iPhone and iPad the bar is inside the JARVIS page, because Apple allows no layer over other apps; on a Mac it needs the Mac helper and automation mode.
+- **"Hey Jarvis" opens only a small bar** at the top of the screen, on Windows, Android and Mac: the robot jumps through a circle of light, three lines fly up and the bar opens. On Windows and Android it is a small pill: red lines for the owner, blue in guest mode. When JARVIS explains something, the bar grows into a picture card with the steps. "Go" closes it. "Open the dashboard" still shows the big screen. On iPhone and iPad the bar is inside the JARVIS page, because Apple allows no layer over other apps; on a Mac it needs the Mac helper and automation mode.
 - **Your own names:** the small settings icon at the top right of the dashboard holds what JARVIS calls you and what you call JARVIS. Name it Ultron and say "Hey Ultron". "Hey Jarvis" always works too. On iPhone and iPad only "Hey Jarvis" wakes it.
 - **Works on the screen step by step,** with a mouse arrow you can see. "Stop" ends it.
 - **Understands by meaning,** not only fixed sentences, in English and Kannada.

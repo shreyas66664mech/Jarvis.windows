@@ -31,6 +31,8 @@ import jarvis_router as ROUTER  # ROUTER_PATCH: five agents and the traffic cont
 import jarvis_names as NAMES  # NAMES_PATCH: the names of the owner and of JARVIS
 import jarvis_connect as CONNECT  # NAMES_PATCH: the code that connects the phone
 import jarvis_fast as FAST  # FAST_V1: quick answers
+import jarvis_learn as LEARN  # LEARN_V1: learns from its mistakes
+import jarvis_gemvoice as GEMV  # VOICE_V2: a clear voice, female or male
 FAST.quiet_output()
 _multi_before_power = AGENT.multi
 AGENT.multi = lambda text: not NAMES.match(text) and not CALL.wants(text) and not ROUTER.wants(text) and not POWER.wants(text) and _multi_before_power(text)
@@ -183,10 +185,13 @@ Return exactly one JSON object:
  "action": "",
  "target": "",
  "message": "",
+ "ordered": true,
  "reply": "",
  "lang": "",
  "reply_en": ""
 }
+
+SITUATIONS: often the owner gives no order but only tells what is going on. Understand what the owner needs in that moment, from the sentence, the talk before and the time of day. Something small on this device that can be undone (light, volume, brightness, an alarm for a time that was said) may be done at once. An alarm for a bus, class or meeting must ring early enough to get ready, about an hour before it, and the reply says why. The reply is never empty. For sadness, worry or good news: answer kindly first, like a friend. Otherwise offer the one most useful thing in one short question. Never do again what was already done in the recent talk (when an alarm is set and the owner goes to sleep, wish a good night). Never say that you do something unless the action really does it. ordered: false when you chose the action yourself from a situation and the owner did not ask for it; true when the owner asked for it in any wording, or said yes to your offer. 
 
 AVAILABLE ACTIONS:
 
@@ -361,7 +366,7 @@ KANNADA LANGUAGE RULES:
 1. Understand natural spoken Kannada.
 2. Understand Kannada mixed with English words.
 3. If the user speaks Kannada, reply completely in natural Kannada.
-4. Write Kannada replies using Kannada script, not English letters.
+4. Write Kannada replies using Kannada script, not English letters. Use everyday spoken Kannada, the way a friendly young person from Bengaluru or Mysuru talks: short spoken forms (ಆಯ್ತು, ಮಾಡ್ತೀನಿ, ಬೇಕಾ, ಏನಾದ್ರೂ), usual English words mixed in, never bookish Kannada.
 5. For Kannada replies, set lang to exactly "kn-IN".
 6. For Kannada replies, put a concise English translation in reply_en.
 7. If the user speaks English, reply in English and set lang to "en-IN".
@@ -834,6 +839,7 @@ def gemini_voice(text):
 def speak(text, lang="en-IN", english=""):
     """Speak, and stop at once if the owner starts talking (BARGE_IN_PATCH)."""
     text = NAMES.say(text)                         # NAMES_PATCH
+    LEARN.spoke(text)                              # LEARN_V1
     if CALL.spoken(text):                          # CALL_PATCH: the owner is on the phone, the answer goes there
         return
     if _BARGE["pending"]:
@@ -864,6 +870,9 @@ def _speak_now(text, lang="en-IN", english=""):
 
     lang = detect_language(text, lang)
     print("JARVIS:", text)
+
+    if not ALARM["on"] and GEMV.say(text, _SPEECH_CANCEL.is_set):      # VOICE_V2: without internet the voices below speak
+        return
 
     if lang.startswith("kn"):
         # Always use the requested female Kannada neural voice.
@@ -1976,6 +1985,8 @@ def listen(noise):
             _stt_feed(frame)
 
             if loud(frame) > limit:
+                if not started:
+                    GEMV.warm()                            # VOICE_V2: the voice line is open before the answer is ready
                 started = True
                 quiet = 0
             else:
@@ -2675,9 +2686,18 @@ AGENT.SCREEN.CARE = _care
 def do(client, cmd, contacts, noise):
     """FAST_V1: the work begins while JARVIS still says what it does"""
     try:
+        if str(cmd.get("action") or "").lower().strip() not in ("", "ignore", "answer", "stop"):
+            LEARN.acted()                                  # LEARN_V1
         return _do(client, cmd, contacts, noise)
     finally:
         FAST.talked()
+        LEARN.after()
+
+
+def _orders(text):
+    """does the sentence itself hold an order to reach somebody (or a yes)? "my mother will be worried" does not"""
+    s = str(text or "").casefold()
+    return bool(not s or re.match(r"(yes|yeah|yep|ok|okay|sure|haan|houdu|howdu)\b|ಹೌದು|ಸರಿ", s) or re.search(r"\b(send|sent|tell|message|msg|text|sms|whatsapp|call|phone|ring|dial|write|inform|know|say|ask|reply|answer|convey|connect|talk|contact|speak|forward|share|invite|wish|helu|heli|helbidu|hel|kalisu|kalsu|kalsi|kaluhisu|maadu|madu|maadi|madi|bari|bolo|batao|bata|bhejo|karo|kar|instagram|dm)\b|(?:^|\s)(?:ಕಳಿಸು|ಕಳಿಸಿ|ಕಳುಹಿಸು|ಕಳುಹಿಸಿ|ಕಳ್ಸು|ಕಳ್ಸಿ|ಹೇಳು|ಹೇಳಿ|ಹೇಳ್ಬಿಡು|ಹೇಳಿಬಿಡು|ತಿಳಿಸು|ತಿಳಿಸಿ|ಕೇಳು|ಕೇಳಿ|ಮಾಡು|ಮಾಡಿ|ಮಾಡ್ಬಿಡು|ಮಾಡಿಬಿಡು|ಹಾಕು|ಹಾಕಿ|ಬರಿ|ಬರೆ|ಬರೆಯಿರಿ|ಮಾತಾಡು|ಮಾತಾಡಿ|ಕರಿ|ಕರೆ)(?=[\s.!?,]|$)", s))
 
 
 def _do(client, cmd, contacts, noise):
@@ -2731,6 +2751,11 @@ def _do(client, cmd, contacts, noise):
     if action == "stop":
         speak("Goodbye.")
         raise KeyboardInterrupt
+
+    if action in ("whatsapp", "instagram", "call") and (cmd.get("ordered") is False or not _orders(cmd.get("heard"))) and target:      # only a situation, no order: people are reached after the owner's yes
+        _m = str(cmd.get("message") or "").strip()
+        if not ask_yes_no(client, f"Shall I call {target}?" if action == "call" else f"Shall I write to {target}: {_m}?", noise=noise):
+            speak("Okay, I won't."); return
 
     if action == "whatsapp":
 
@@ -3332,6 +3357,7 @@ def main():
     def assistant_worker():
         log_error("DIAG: assistant worker started")
         FAST.start(log_error)                                      # FAST_V1
+        GEMV.LOG[0] = log_error; GEMV.warm()                       # VOICE_V2
         bridge.guest = guest_mode()
         try:
             _BRIDGE[0] = bridge  # UPGRADES_V1_PATCH
@@ -3412,6 +3438,7 @@ def main():
                     f"Time now: {now}\n"
                     + ("" if bridge.guest else
                        "SAVED NOTES (things the owner asked you to remember):\n" + (notes_text() or "none") + "\n")
+                    + ("" if bridge.guest or not MEM_QUERY[0] else LEARN.context(MEM_QUERY[0]))      # LEARN_V1
                     + ("" if bridge.guest or not MEM_QUERY[0] else
                        "RELEVANT LONG-TERM MEMORY:\n" + ("\n".join(MEM.search(MEM_QUERY[0], 5)) or "none") + "\n")
                     + "Recent talk:\n"
@@ -3489,6 +3516,12 @@ def main():
                     start_lesson(client, bridge, cleaned)
                     return
 
+                if not trusted:
+                    cleaned, _why = LEARN.before(cleaned, speak, lambda q: ask_yes_no(client, q), bridge.guest)      # LEARN_V1
+                    if cleaned is None:
+                        bridge.update_state(user=lowered, message=LEARN.NOW["did"] or "Learned.", status="SYSTEM ACTIVE // LISTENING")
+                        return
+
                 quick_cmd = FAST.instant(cleaned, APPS, "" if bridge.guest else NAMES.owner())      # FAST_V1: no internet needed
                 if quick_cmd:
                     bridge.update_state(user=cleaned, status="SYSTEM ACTIVE // WORKING")
@@ -3509,6 +3542,7 @@ def main():
                 except Exception as _e:
                     _fo = None; log_error("DIAG: follow open failed: " + repr(_e))
                 if _fo:
+                    LEARN.acted(); LEARN.after()                       # LEARN_V1
                     log_error("DIAG: follow open (typed) -> " + _fo)
                     bridge.update_state(user=cleaned, message="Done: " + _fo, status="SYSTEM ACTIVE // LISTENING")
                     return
@@ -3666,6 +3700,13 @@ def main():
                         bridge.update_state(user=local_text, message="Yes?", status="SYSTEM ACTIVE // LISTENING")
                         speak("Yes?")
                         continue
+                    if local_text and not bridge.study and not (quick in QUICK_HIDE or is_stop(local_text)):      # LEARN_V1
+                        _new, _why = LEARN.before(local_text, speak, lambda q: ask_yes_no(client, q, noise=noise), bridge.guest)
+                        if _new is None:
+                            bridge.update_state(user=local_text, message=LEARN.NOW["did"] or "Learned.", status="SYSTEM ACTIVE // LISTENING")
+                            continue
+                        if _why:
+                            local_text = _new; quick = re.sub(r"^(hey )?jarvis ", "", local_text)
                     quick_cmd = FAST.instant(local_text, APPS, "" if bridge.guest else NAMES.owner()) if local_text and not bridge.study else None      # FAST_V1
                     if quick_cmd:
                         log_error("DIAG: instant: " + quick_cmd["action"])
@@ -3689,6 +3730,7 @@ def main():
                         except Exception as _e:
                             log_error("DIAG: follow open failed: " + repr(_e))
                     if _fo:
+                        LEARN.acted(); LEARN.after()                       # LEARN_V1
                         log_error("DIAG: follow open -> " + _fo)
                         history.append("User: " + local_text)
                         bridge.update_state(user=local_text, message="Done: " + _fo,
@@ -3728,6 +3770,13 @@ def main():
                         log_error("DIAG: nothing understandable was heard; ignored")
                         bridge.update_state(status="SYSTEM ACTIVE // LISTENING")
                         continue
+                    if not local_text and not bridge.study and not is_stop(heard):      # LEARN_V1: Gemini heard this one itself
+                        _new, _why = LEARN.before(heard, speak, lambda q: ask_yes_no(client, q, noise=noise), bridge.guest)
+                        if _new is None or _why:
+                            history.append("User: " + heard)
+                            if _new:
+                                process_typed(_new)
+                            continue
                     print("You:", heard)
                     print("Action:", cmd.get("action", ""))
                     print("Target:", cmd.get("target", ""))

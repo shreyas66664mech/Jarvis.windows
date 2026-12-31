@@ -453,7 +453,7 @@ class Agent:
         """Does the task. Returns the sentence that was said at the end."""
         if self.running:
             return "busy"
-        self._stop.clear(); self.running = True; self.steps = []; self.mine = set(); self.closed = 0
+        self._stop.clear(); self.running = True; self.well = False; self.steps = []; self.mine = set(); self.closed = 0
         t0 = time.time()
         threading.Thread(target=self._watch_esc, daemon=True).start()
         if self.stop_listener:
@@ -472,6 +472,9 @@ class Agent:
             self.eyes.close()
         if was:
             end = "Stopped."
+        elif not self.guest():                              # LEARN_V1
+            import jarvis_learn
+            jarvis_learn.tried(goal, self.steps, self.well, end)
         self.log(f"DIAG: agent end after {len(self.steps)} steps, {time.time() - t0:.1f}s: {end}")
         if self.show:
             self.show()
@@ -481,7 +484,8 @@ class Agent:
         return end
 
     def _work(self, goal, t0):
-        useless, idle, bad, blind = {}, 0, 0, 0
+        import jarvis_learn
+        useless, idle, bad, blind, known = {}, 0, 0, 0, "" if self.guest() else jarvis_learn.tip(goal)      # LEARN_V1
         shot = self.settle(limit=2.0)
         while len(self.steps) < MAX_STEPS and time.time() - t0 < MAX_SECONDS:
             if self.stopped():
@@ -500,7 +504,7 @@ class Agent:
             hidden = "(this window is private: only open something else)" if why else ""
             tip = ("\nThe picture is not open yet: the next step is open_image (it searches the folders itself; do not open Files)."          # ARROW_PATCH
                    if PICTURE.search(goal) and EDITS.search(goal.casefold()) and not self.copies and " edited" not in shot.title and not re.search(r"\b(this|new|blank|empty)\b", goal, re.I) else "\nThe picture you see is the drawing area only, stretched to 1000 x 1000: 0 0 is its top left corner, 500 500 its middle, 1000 1000 its bottom right corner." if shot.canvas else "")
-            ask = (f"TASK: {goal}{tip}\n\nSTEPS SO FAR:\n" + ("\n".join(f"{n + 1}. {s}" for n, s in enumerate(self.steps)) or "none")
+            ask = (f"TASK: {goal}{tip}{known}\n\nSTEPS SO FAR:\n" + ("\n".join(f"{n + 1}. {s}" for n, s in enumerate(self.steps)) or "none")
                    + f"\n\nWINDOW IN FRONT: {hidden or (shot.title or 'none')} ({shot.exe})\nCONTROLS:\n"
                    + (hidden or shot.text() or "none") + "\n\nTEXTS:\n" + (hidden or "\n".join(shot.texts) or "none"))
             try:
@@ -519,6 +523,7 @@ class Agent:
             text = str(step.get("text") or "")
             self.log(f"DIAG: agent step {len(self.steps) + 1}: {act} {(it or {}).get('n', '')[:50]!r} {text[:50]!r} effect={step.get('effect')}")
             if act == "done":
+                self.well = True
                 return say or "Done."
             if act == "fail":
                 return say or "I could not do that."

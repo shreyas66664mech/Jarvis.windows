@@ -18,8 +18,8 @@ LONGEST = 240                                   # seconds of talking
 
 RULES = """You are JARVIS, the AI assistant of {owner}. You are on a live phone call with {who}, whom {owner} asked you to call.
 Speak like a warm, polite person on the phone: one or two short sentences at a time, then listen.
-1. Greet, say you are JARVIS, {owner}'s AI assistant, and give the message. Say it as {owner}'s assistant: "I'm in the office" becomes "{owner} is in the office".
-2. Ask if they want to tell {owner} something, unless they already did. Listen to the whole answer, and repeat it back in a few words.
+1. Your very first words, all in one go: hello, I am JARVIS, the AI assistant of {owner}; {owner} told me to tell you this: then THE MESSAGE; then: would you like to say anything to {owner}? Turn the message round: "I'm coming late" becomes "{owner} is coming late". If the message is a question, ask it.
+2. Then be silent and listen to the whole answer. Repeat it in a few words and say you will tell {owner} right now.
 3. Say goodbye, and then use the tool end_call.
 THE MESSAGE FROM {owner}: <<{message}>>
 Start in {language}. If they speak another language (Kannada, Hindi, English...), go on in theirs.
@@ -279,6 +279,27 @@ class NotReady(Exception):
 
 
 def match(t):
+    """(person, message) from a cleaned sentence, or None. The answer is always brought back, so "then call me back" is left out."""
+    back = re.sub(r"(?:,? (?:and|then|after|and then|and after|after that|and after that|later))+ (?:please )?(?:(?:call|ring|phone)(?: back)? (?:to )?me(?: back)?|(?:tell|inform|let) me)"
+                  r"(?: (?:again|back|later|know|and|then|tell|inform|me|what|he|she|they|said|says|told|tells|will say|the answer|the reply|about it|it))*$", "", t).strip()
+    m = _words(back)
+    if m:
+        return m
+    head = r"(?:please |can you |could you |will you |jarvis |i want you to |i need you to |now )*"
+    go = head + r"(?:(?:call|phone|ring|dial)(?: up)?|(?:make|give|put|do|place) (?:a |one )?(?:phone |whatsapp |voice )?(?:call|ring))(?: on whatsapp)? (?:to |for )?"
+    who = r"(?!me\b|my (?:phone|laptop)\b|back\b)(?:my )?([^\W\d][\w.']*(?: [\w.']+){0,2}?)"
+    by = r"(?:by|on|in|over|through|with|via) (?:a |the )?(?:phone |whatsapp |voice )?call(?:ing)?"
+    for r in (go + who + r"(?: on whatsapp)?(?: and| then| to)* (?:say|says|saying|tell|telling|told|inform|informing|ask|asking|convey|let)(?: to)?(?: (?:her|him|them))?(?: know)?(?: that)? (?!me\b)(.{3,})",
+              go + who + r"(?: that)? ((?:i|i'm|im|i'll|we|we're|he|she|they) .{3,})",
+              head + r"(?:say|tell|inform|ask)(?: to)? " + who + " " + by + r"(?: that)? (.{3,})",
+              head + r"(?:say|tell|inform|ask)(?: to)? (?!me\b)(?:my )?([^\W\d][\w.']*(?: home| amma| appa)?)(?: that)? (.{3,}?),? " + by):
+        m = re.fullmatch(r, back)
+        if m and not re.search(r"\b(?:because|so|and|about|for|if|when|that|say|tell|me|you|now|again|back|phone|laptop|computer)\b", m[1]):
+            return m[1], m[2]
+    return None
+
+
+def _words(t):
     """(person, message) from a cleaned sentence, or None. Freer wording comes here through jarvis_meaning.py."""
     head = r"(?:please |can you |could you |will you |jarvis |i want you to |i need you to |now )*"
     who = r"(?!me\b|my (?:phone|laptop)\b|back\b)(?:my )?([^\W\d][\w.']*(?: [\w.']+){0,2}?)"

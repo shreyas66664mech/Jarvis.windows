@@ -22,6 +22,8 @@ Talk to JARVIS like Iron Man does: *"Hey Jarvis, open YouTube and play a song"*,
 - **Your own names:** the small settings icon at the top right of the dashboard holds what JARVIS calls you and what you call JARVIS. Name it Ultron and say "Hey Ultron". "Hey Jarvis" always works too. On iPhone and iPad only "Hey Jarvis" wakes it.
 - **Works on the screen step by step,** with a mouse arrow you can see. "Stop" ends it.
 - **Understands by meaning,** not only fixed sentences, in English and Kannada.
+- **A clear new voice,** female or male: say "male voice on", "female voice on" or "next voice". It speaks natural Kannada too: just talk in Kannada, no mode is needed.
+- **Learns from its mistakes:** say "no, I meant ..." and it remembers. "What did you learn?" lists the lessons, "forget the last lesson" removes one.
 - **Calls people for you:** "Call my mother and tell her I will come late." JARVIS calls her on WhatsApp, says it is an AI assistant, gives your message, listens, and calls your phone with the answer. If she does not pick up or cuts the call, it sends her your message on WhatsApp.
 - **Calls your phone** when a job is finished: two times, 45 seconds each. If you do not pick up or press Decline, it writes to your own WhatsApp chat.
 - **Takes orders from your phone,** and shows the laptop's screen or camera live on it.
@@ -179,7 +181,7 @@ Modes (guest, study, hand, eye care…) are changed **only by the owner's voice*
 ## Privacy
 - Your Gemini key, voice print, face print, contacts, notes and memory stay **only on your device**.
 - The downloads contain **no personal data** from anyone.
-- Your spoken or typed question goes to Google Gemini to get an answer. So does a picture from the camera or the screen, but only when you ask about it.
+- Your spoken or typed question goes to Google Gemini to get an answer, and the answer goes there to be spoken. So does a picture from the camera or the screen, but only when you ask about it.
 - Messages between your phone and laptop are locked with your own key (AES-GCM) before they leave. They travel through the free relay ntfy.sh, with ntfy.adminforge.de as a spare.
 
 ## Problems?
